@@ -4,6 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { CheckCircle, TrendingUp, Map, Video, ArrowRight, Shield, Zap, Infinity } from "lucide-react";
 import MemberStories from "@/components/MemberStories";
 import MemberStoriesPreview, { PREVIEW_TESTIMONIAL_IDS } from "@/components/MemberStoriesPreview";
+import JourneyVideo from "@/components/results/JourneyVideo";
 import logo from "@/assets/logo.png";
 
 const GET_RESULTS_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/get-results-data";
@@ -968,12 +969,19 @@ export default function Results() {
         {resultsMode === "improved" && <HeroSection data={data} insights={insights} insightsLoading={insightsLoading} />}
         {resultsMode === "flat" && <FlatHeroSection data={data} />}
         {resultsMode === "nologs" && <NoLogsHeroSection />}
+        {/* Paywall journey video (2026-12-05) — renders nothing unless this person's video is ready */}
+        {validId && (
+          <JourneyVideo
+            userId={validId}
+            onKeepGoing={() => document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          />
+        )}
         {resultsMode === "improved" && <ProgressTrendSection data={data} insights={insights} insightsLoading={insightsLoading} />}
         {resultsMode === "improved" && <AccomplishmentsSection data={data} insights={insights} insightsLoading={insightsLoading} />}
         {resultsMode === "improved" && <RoadmapSection data={data} />}
         <DrJonathanSection />
         <MemberReviewsSection />
-        <NextStepSection />
+        <div id="next-step"><NextStepSection /></div>
         <FinalCtaSection insights={insights} insightsLoading={insightsLoading} />
         {/* Member Stories (2026-11-16) — every mode, after the final CTA; same /checkout target + label */}
         <MemberStories excludeIds={PREVIEW_TESTIMONIAL_IDS} cta={{ label: "Continue My Recovery →", href: CHECKOUT_URL, onClick: () => window.gtag?.("event", "checkout_click", { event_category: "conversion", event_label: "results_stories_cta" }) }} />

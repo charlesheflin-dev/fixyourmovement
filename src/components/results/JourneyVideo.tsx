@@ -1,0 +1,429 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowRight, Check, Play, RotateCcw, Volume2 } from "lucide-react";
+
+// Paywall journey video (app repo context/library/specs/SPEC-paywall-journey-video.md §9).
+// A personal "your first week" video drawn live from the person's own check-ins, narrated scene by
+// scene. Data + short-lived audio URLs come from the app's public journey-video function. Renders
+// NOTHING unless the video is ready, so the Results page is unchanged for everyone else.
+// Autoplays silently with subtitles when scrolled into view; "Tap for sound" restarts from scene 1
+// with the voice. One <audio> element is reused for every scene so the first tap unlocks sound on iOS.
+
+export const JOURNEY_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/journey-video";
+
+export interface JourneyScene { id: string; caption: string; voice: string; audioUrl: string | null }
+export interface JourneyData {
+  daysNow: number;
+  painByDay: Array<number | null>;
+  longestRun: number;
+  sessions: number;
+  totalReps: number;
+  minutesHeld: number;
+  startPain: number | null;
+  latestPain: number | null;
+  lowestPain: number | null;
+}
+interface JourneyResponse { status: string; scenes?: JourneyScene[]; data?: JourneyData }
+
+type Mode = "idle" | "silent" | "sound" | "done";
+const MIN_SCENE_MS = 4500;      // silent mode: long enough to read the subtitle
+const DEFAULT_SCENE_MS = 6500;  // when a clip's length is unknown
+const GAP_AFTER_CLIP_MS = 600;  // breath between scenes
+
+export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; onKeepGoing: () => void }) {
+  const [video, setVideo] = useState<{ scenes: JourneyScene[]; data: JourneyData } | null>(null);
+  const [mode, setMode] = useState<Mode>("idle");
+  const [index, setIndex] = useState(0);
+  const reduce = useReducedMotion();
+  const rootRef = useRef<HTMLElement>(null);
+  const playerRef = useRef<HTMLAudioElement | null>(null);
+  const durationsRef = useRef<Record<string, number>>({});
+  const playSentRef = useRef(false);
+  const completeSentRef = useRef(false);
+
+  // Load. Anything but a ready video → render nothing.
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${JOURNEY_URL}?userId=${encodeURIComponent(userId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: JourneyResponse | null) => {
+        if (!cancelled && d?.status === "ready" && d.scenes?.length && d.data) setVideo({ scenes: d.scenes, data: d.data });
+      })
+      .catch(() => { /* no video */ });
+    return () => { cancelled = true; };
+  }, [userId]);
+
+  // One reusable player + clip lengths (metadata only, nothing downloads in full until played).
+  useEffect(() => {
+    if (!video) return;
+    playerRef.current = new Audio();
+    const probes: HTMLAudioElement[] = [];
+    for (const s of video.scenes) {
+      if (!s.audioUrl) continue;
+      const a = new Audio();
+      a.preload = "metadata";
+      a.addEventListener("loadedmetadata", () => {
+        if (Number.isFinite(a.duration)) durationsRef.current[s.id] = a.duration * 1000;
+      });
+      a.src = s.audioUrl;
+      probes.push(a);
+    }
+    return () => {
+      probes.forEach((a) => { a.src = ""; });
+      if (playerRef.current) { playerRef.current.pause(); playerRef.current.onended = null; }
+    };
+  }, [video]);
+
+  // Deep link from the wall / DM: /results/{id}#video
+  useEffect(() => {
+    if (video && window.location.hash === "#video") {
+      rootRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    }
+  }, [video, reduce]);
+
+  // Silent autoplay once it is half in view (not with reduced motion: they press play).
+  useEffect(() => {
+    if (!video || reduce || mode !== "idle") return;
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { setIndex(0); setMode("silent"); io.disconnect(); }
+    }, { threshold: 0.5 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [video, reduce, mode]);
+
+  const sendEvent = useCallback((event: "play" | "complete") => {
+    fetch(JOURNEY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, event }),
+    }).catch(() => { /* counters are best-effort */ });
+  }, [userId]);
+
+  const scenes = video?.scenes ?? [];
+  const scene = scenes[index];
+
+  const finish = useCallback(() => {
+    if (mode === "sound" && !completeSentRef.current) { completeSentRef.current = true; sendEvent("complete"); }
+    setMode("done");
+  }, [mode, sendEvent]);
+
+  const advance = useCallback(() => {
+    if (index + 1 < scenes.length) setIndex(index + 1);
+    else finish();
+  }, [index, scenes.length, finish]);
+
+  // Scene driver: sound mode follows the clip; silent mode (or a missing clip) follows a timer.
+  useEffect(() => {
+    if (!scene || (mode !== "silent" && mode !== "sound")) return;
+    let timer: number | undefined;
+    let stopped = false;
+    const go = () => { if (!stopped) { stopped = true; advance(); } };
+    const startTimer = () => {
+      const ms = Math.max(durationsRef.current[scene.id] ?? DEFAULT_SCENE_MS, MIN_SCENE_MS);
+      timer = window.setTimeout(go, ms + (mode === "sound" ? GAP_AFTER_CLIP_MS : 0));
+    };
+    const player = playerRef.current;
+    if (mode === "sound" && player && scene.audioUrl) {
+      player.onended = () => { timer = window.setTimeout(go, GAP_AFTER_CLIP_MS); };
+      if (player.src !== scene.audioUrl) player.src = scene.audioUrl;
+      if (player.paused) player.play().catch(() => { player.onended = null; startTimer(); });
+    } else {
+      startTimer();
+    }
+    return () => {
+      stopped = true;
+      if (timer) window.clearTimeout(timer);
+      if (player) player.onended = null;
+    };
+  }, [scene, mode, advance]);
+
+  useEffect(() => {
+    if (mode !== "sound") playerRef.current?.pause();
+  }, [mode]);
+
+  // Called from the tap itself, so the first play() happens inside the user gesture (iOS).
+  const startSound = () => {
+    const player = playerRef.current;
+    const first = scenes[0];
+    if (player && first?.audioUrl) {
+      player.pause();
+      player.src = first.audioUrl;
+      player.currentTime = 0;
+      player.play().catch(() => { /* the driver falls back to a timer */ });
+    }
+    setIndex(0);
+    setMode("sound");
+    if (!playSentRef.current) { playSentRef.current = true; sendEvent("play"); }
+  };
+
+  if (!video || !scene) return null;
+  const { data } = video;
+
+  return (
+    <section id="video" ref={rootRef} className="py-10 px-6 bg-slate-50 border-t border-slate-100" aria-label="Your first week video">
+      <div className="max-w-[400px] mx-auto">
+        <p className="text-blue-600 text-xs font-bold uppercase tracking-widest text-center mb-3">Your First Week</p>
+
+        <div className="relative aspect-[9/16] rounded-3xl bg-white shadow-xl border border-slate-200 overflow-hidden flex flex-col">
+          {/* Scene progress */}
+          <div className="flex gap-1 px-4 pt-4">
+            {scenes.map((s, i) => (
+              <div key={s.id} className="h-1 flex-1 rounded-full bg-slate-200 overflow-hidden">
+                <div className={`h-full bg-blue-600 transition-all duration-300 ${i < index || mode === "done" ? "w-full" : i === index && mode !== "idle" ? "w-1/2" : "w-0"}`} />
+              </div>
+            ))}
+          </div>
+
+          {/* Visual */}
+          <div className="flex-1 flex items-center justify-center px-5">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${scene.id}-${mode === "sound" ? "s" : "q"}`}
+                className="w-full"
+                initial={reduce ? false : { opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduce ? undefined : { opacity: 0, y: -16 }}
+                transition={{ duration: 0.45, ease: "easeOut" }}
+              >
+                <SceneVisual id={scene.id} data={data} animate={!reduce && mode !== "idle"} />
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          {/* Caption + subtitle */}
+          <div className="px-5 pb-5 min-h-[150px]">
+            <p className="text-slate-900 font-bold text-lg leading-snug">{scene.caption}</p>
+            <p className="text-slate-600 text-sm leading-relaxed mt-1">{scene.voice}</p>
+          </div>
+
+          {/* Controls */}
+          {mode === "idle" && (
+            <button
+              type="button"
+              onClick={startSound}
+              className="absolute inset-0 flex items-center justify-center bg-slate-900/30"
+              aria-label="Play your first week video with sound"
+            >
+              <span className="flex items-center gap-2 bg-blue-600 text-white font-bold px-6 py-4 rounded-full shadow-lg">
+                <Play size={20} fill="currentColor" /> Play my first week
+              </span>
+            </button>
+          )}
+          {mode === "silent" && (
+            <button
+              type="button"
+              onClick={startSound}
+              className="absolute top-8 right-4 flex items-center gap-1.5 bg-slate-900/80 text-white text-sm font-semibold px-3 py-2 rounded-full"
+            >
+              <Volume2 size={16} /> Tap for sound
+            </button>
+          )}
+          {mode === "done" && (
+            <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-white via-white to-white/0 pt-16 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={onKeepGoing}
+                className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg"
+              >
+                Keep going <ArrowRight size={18} />
+              </button>
+              <button type="button" onClick={startSound} className="flex items-center justify-center gap-1.5 text-slate-500 text-sm py-1">
+                <RotateCcw size={14} /> Watch again with sound
+              </button>
+            </div>
+          )}
+        </div>
+
+        <p className="text-slate-400 text-xs text-center mt-3">Narrated by Dr. Jonathan's AI assistant, from your own check-ins.</p>
+      </div>
+    </section>
+  );
+}
+
+// ── Scene visuals (app look-alikes: blue #2563EB, green #16A34A) ─────────────────────────────
+
+function SceneVisual({ id, data, animate }: { id: string; data: JourneyData; animate: boolean }) {
+  switch (id) {
+    case "s1": return <CheckInCard pain={data.painByDay[0] ?? data.startPain} animate={animate} />;
+    case "s2": return <DayTiles data={data} days={Math.min(data.painByDay.length, 6)} animate={animate} />;
+    case "s3": return <WorkCard data={data} animate={animate} />;
+    case "s4": return <PainChart pains={data.painByDay} animate={animate} />;
+    case "s5": return <NextPath days={Math.min(data.painByDay.length, 6)} />;
+    case "s6": return <DayTiles data={data} days={7} animate={animate} highlightLast />;
+    default: return null;
+  }
+}
+
+function Card({ children }: { children: ReactNode }) {
+  return <div className="rounded-2xl border border-slate-200 bg-white shadow-sm p-5">{children}</div>;
+}
+
+function CheckInCard({ pain, animate }: { pain: number | null; animate: boolean }) {
+  const pct = pain == null ? 0 : Math.max(0, Math.min(10, pain)) * 10;
+  return (
+    <Card>
+      <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">Check-in · Day 1</p>
+      <p className="text-slate-900 font-bold mt-1">Morning pain</p>
+      <div className="mt-5 relative h-2 rounded-full bg-slate-200">
+        <motion.div
+          className="absolute left-0 top-0 h-2 rounded-full bg-blue-600"
+          initial={animate ? { width: "0%" } : false}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: 1.2, ease: "easeOut", delay: 0.3 }}
+        />
+        <motion.div
+          className="absolute -top-2 h-6 w-6 rounded-full bg-white border-2 border-blue-600 shadow"
+          style={{ marginLeft: -12 }}
+          initial={animate ? { left: "0%" } : false}
+          animate={{ left: `${pct}%` }}
+          transition={{ duration: 1.2, ease: "easeOut", delay: 0.3 }}
+        />
+      </div>
+      <div className="flex justify-between text-[10px] text-slate-400 mt-3"><span>0</span><span>10</span></div>
+      <p className="text-4xl font-bold text-slate-900 text-center mt-3">{pain ?? "–"}<span className="text-base text-slate-400 font-medium"> / 10</span></p>
+    </Card>
+  );
+}
+
+function DayTiles({ data, days, animate, highlightLast }: { data: JourneyData; days: number; animate: boolean; highlightLast?: boolean }) {
+  return (
+    <Card>
+      <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">Your check-ins</p>
+      <div className="grid grid-cols-4 gap-2 mt-3">
+        {Array.from({ length: 7 }, (_, i) => {
+          const done = i < days;
+          const pain = data.painByDay[i];
+          const last = highlightLast && i === 6;
+          return (
+            <motion.div
+              key={i}
+              className={`rounded-xl p-2 text-center border ${done ? (last ? "bg-green-600 border-green-600 text-white" : "bg-green-50 border-green-200 text-green-700") : "border-dashed border-slate-300 text-slate-400"}`}
+              initial={animate && done ? { opacity: 0, scale: 0.7 } : false}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.35, delay: animate ? (last ? 0.9 : 0.15 + i * 0.25) : 0 }}
+            >
+              <p className="text-[10px] font-semibold">Day {i + 1}</p>
+              {done ? <Check size={16} className="mx-auto my-0.5" /> : <div className="h-5" />}
+              <p className="text-[10px]">{done && pain != null ? `pain ${pain}` : " "}</p>
+            </motion.div>
+          );
+        })}
+      </div>
+      <p className="text-sm text-slate-600 mt-4">
+        {days >= 7 ? "7 check-in days" : `${days} check-in days`} · longest run <span className="font-bold text-slate-900">{data.longestRun} in a row</span>
+      </p>
+    </Card>
+  );
+}
+
+function CountUp({ to, animate }: { to: number; animate: boolean }) {
+  const [n, setN] = useState(animate ? 0 : to);
+  useEffect(() => {
+    if (!animate) { setN(to); return; }
+    let raf = 0;
+    const start = performance.now();
+    const step = (t: number) => {
+      const p = Math.min(1, (t - start) / 1600);
+      setN(Math.round(to * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [to, animate]);
+  return <>{n.toLocaleString()}</>;
+}
+
+function WorkCard({ data, animate }: { data: JourneyData; animate: boolean }) {
+  return (
+    <Card>
+      <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">Your work</p>
+      <p className="text-5xl font-bold text-slate-900 mt-3"><CountUp to={data.totalReps} animate={animate} /></p>
+      <p className="text-slate-500 text-sm">reps completed</p>
+      <div className="mt-4 pt-4 border-t border-slate-100 flex justify-between text-sm">
+        <span className="text-slate-500">Holds &amp; stretches</span>
+        <span className="font-bold text-slate-900">{data.minutesHeld} min</span>
+      </div>
+      {data.sessions > 0 && (
+        <div className="mt-2 flex justify-between text-sm">
+          <span className="text-slate-500">Exercise days</span>
+          <span className="font-bold text-slate-900">{data.sessions}</span>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function PainChart({ pains, animate }: { pains: Array<number | null>; animate: boolean }) {
+  const W = 280, H = 160, PAD = 24;
+  const n = Math.max(pains.length, 2);
+  const pts = pains
+    .map((p, i) => (p == null ? null : { i, p, x: PAD + (i * (W - PAD * 2)) / (n - 1), y: PAD + ((10 - p) * (H - PAD * 2)) / 10 }))
+    .filter((v): v is { i: number; p: number; x: number; y: number } => v !== null);
+  const lowest = pts.reduce<number | null>((m, v) => (m == null || v.p < m ? v.p : m), null);
+  const d = pts.map((v, k) => `${k === 0 ? "M" : "L"}${v.x.toFixed(1)},${v.y.toFixed(1)}`).join(" ");
+  return (
+    <Card>
+      <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">Pain, check-in by check-in</p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full mt-2" role="img" aria-label={`Pain by check-in day: ${pains.map((p) => p ?? "none").join(", ")}`}>
+        {[0, 5, 10].map((g) => {
+          const y = PAD + ((10 - g) * (H - PAD * 2)) / 10;
+          return (
+            <g key={g}>
+              <line x1={PAD} x2={W - PAD} y1={y} y2={y} stroke="#E2E8F0" strokeWidth={1} />
+              <text x={4} y={y + 3} fontSize={9} fill="#94A3B8">{g}</text>
+            </g>
+          );
+        })}
+        {pts.length > 1 && (
+          <motion.path
+            d={d}
+            fill="none"
+            stroke="#2563EB"
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={animate ? { pathLength: 0 } : false}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 1.6, ease: "easeInOut", delay: 0.3 }}
+          />
+        )}
+        {pts.map((v) => (
+          <g key={v.i}>
+            <circle cx={v.x} cy={v.y} r={v.p === lowest ? 6 : 4} fill={v.p === lowest ? "#16A34A" : "#2563EB"} stroke="#fff" strokeWidth={2} />
+            <text x={v.x} y={v.y - 10} fontSize={10} textAnchor="middle" fill="#334155" fontWeight={600}>{v.p}</text>
+          </g>
+        ))}
+        {pts.length > 0 && (
+          <>
+            <text x={pts[0].x} y={H - 4} fontSize={9} textAnchor="middle" fill="#94A3B8">Day {pts[0].i + 1}</text>
+            <text x={pts[pts.length - 1].x} y={H - 4} fontSize={9} textAnchor="middle" fill="#94A3B8">Day {pts[pts.length - 1].i + 1}</text>
+          </>
+        )}
+      </svg>
+    </Card>
+  );
+}
+
+function NextPath({ days }: { days: number }) {
+  return (
+    <Card>
+      <div className="flex items-start gap-3">
+        <div className="h-8 w-8 shrink-0 rounded-full bg-green-600 text-white flex items-center justify-center"><Check size={18} /></div>
+        <div>
+          <p className="font-bold text-slate-900">Habit started</p>
+          <p className="text-sm text-slate-500">{days} check-in days</p>
+        </div>
+      </div>
+      <div className="ml-4 h-6 border-l-2 border-dashed border-slate-300" />
+      <div className="flex items-start gap-3">
+        <div className="h-8 w-8 shrink-0 rounded-full bg-blue-600 text-white flex items-center justify-center ring-4 ring-blue-100"><ArrowRight size={18} /></div>
+        <div>
+          <p className="font-bold text-blue-700">Next phase</p>
+          <p className="text-sm text-slate-500">Builds on what you started</p>
+        </div>
+      </div>
+    </Card>
+  );
+}
