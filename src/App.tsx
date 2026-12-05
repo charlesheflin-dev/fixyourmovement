@@ -93,6 +93,17 @@ function SourceCapture() {
     document.cookie = `fcs_last_source=${enc}; ${attrs}`;
   }, [search]);
 
+  // ManyChat Contact Id (?mc_id=, added to ManyChat trial-link buttons). Digits only, 1-20;
+  // anything else (incl. an unfilled {{...}} placeholder) is ignored. Latest wins. Sent at
+  // signup as manychat_contact_id so the Day-8 DMs page can find the exact ManyChat contact.
+  useEffect(() => {
+    const raw = new URLSearchParams(search).get("mc_id");
+    if (!raw) return;
+    const id = raw.trim();
+    if (!/^\d{1,20}$/.test(id)) return;
+    document.cookie = `fcs_mc_id=${id}; path=/; max-age=34560000; SameSite=Lax`;
+  }, [search]);
+
   // Ad click ids (Google gclid + Meta fbclid). URL-safe, so the existing source gate fits.
   // Mirrors the fcs_first/last_source seam: write-once first-touch, always-overwrite last-touch.
   useEffect(() => {

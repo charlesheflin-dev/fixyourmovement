@@ -43,6 +43,10 @@ function articleFields(): { first_article: string | null; last_article: string |
     last_article:  sanitizeArticleSlug(getCookie("fcs_last_article")),
   };
 }
+function manychatFields(): { manychat_contact_id?: string } {
+  const id = getCookie("fcs_mc_id");
+  return id && /^\d{1,20}$/.test(id) ? { manychat_contact_id: id } : {};
+}
 function sourceFields(): { first_source: string | null; last_source: string | null } {
   return {
     first_source: sanitizeArticleSlug(getCookie("fcs_first_source")),
@@ -120,7 +124,7 @@ function logFunnelEvent(event: string, extra?: Record<string, unknown>) {
 // resolves even on HTTP 500, so res.ok must be checked explicitly — that unchecked case
 // was the source of the silent misses. Idempotent server-side, so retrying is safe.
 async function createTrialProfileVerified(value: string): Promise<{ ok: boolean; otlToken: string | null }> {
-  const body = JSON.stringify({ email: value, anon_id: getCookie("fcs_anon"), ...articleFields(), ...sourceFields(), ...clickIdFields(), ...metaMatchKeys() });
+  const body = JSON.stringify({ email: value, anon_id: getCookie("fcs_anon"), ...articleFields(), ...sourceFields(), ...clickIdFields(), ...metaMatchKeys(), ...manychatFields() });
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch(CREATE_TRIAL_PROFILE_URL, {
