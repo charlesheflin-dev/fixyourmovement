@@ -4,7 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { CheckCircle, TrendingUp, Map, Video, ArrowRight, Shield, Zap, Infinity } from "lucide-react";
 import MemberStories from "@/components/MemberStories";
 import MemberStoriesPreview, { PREVIEW_TESTIMONIAL_IDS } from "@/components/MemberStoriesPreview";
-import JourneyVideo, { fetchJourneyVideo, type JourneyVideoData } from "@/components/results/JourneyVideo";
+import JourneyVideo, { JourneyLoading, fetchJourneyVideo, type JourneyStatus } from "@/components/results/JourneyVideo";
 import logo from "@/assets/logo.png";
 
 const GET_RESULTS_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/get-results-data";
@@ -874,16 +874,33 @@ export default function Results() {
   const [notFound, setNotFound] = useState(false);
   const [insights, setInsights] = useState<InsightsData>(FALLBACK_INSIGHTS);
   const [insightsLoading, setInsightsLoading] = useState(true);
-  // Journey video: undefined = still checking, null = none. Checked before the page renders so the
-  // top of the page doesn't swap from the hero to the video. Capped at 3 s: a slow check never holds
-  // the page; it just shows the hero.
-  const [journey, setJourney] = useState<JourneyVideoData | null | undefined>(validId ? undefined : null);
+  // Journey video: undefined = still checking. Checked before the page renders so the top of the page
+  // doesn't swap from the hero to the video; the first check is capped at 3 s (then the hero). While
+  // the video is being built (~25 s, first visit after the 7th check-in) the top shows a loading bar
+  // and the page polls every 3 s; after 90 s of building it gives up and shows the hero.
+  const [journey, setJourney] = useState<JourneyStatus | undefined>(validId ? undefined : { kind: "none" });
   useEffect(() => {
-    if (!validId) { setJourney(null); return; }
-    let done = false;
-    const cap = window.setTimeout(() => { if (!done) { done = true; setJourney(null); } }, 3000);
-    fetchJourneyVideo(validId).then((v) => { if (!done) { done = true; window.clearTimeout(cap); setJourney(v); } });
-    return () => { done = true; window.clearTimeout(cap); };
+    if (!validId) { setJourney({ kind: "none" }); return; }
+    let stopped = false;
+    let firstDone = false;
+    let pollTimer: number | undefined;
+    let buildingSince: number | null = null;
+    const cap = window.setTimeout(() => { if (!firstDone) { firstDone = true; setJourney({ kind: "none" }); } }, 3000);
+    const check = async (first: boolean) => {
+      const st = await fetchJourneyVideo(validId);
+      if (stopped) return;
+      if (first) { if (firstDone) return; firstDone = true; window.clearTimeout(cap); }
+      if (st.kind === "building") {
+        buildingSince ??= Date.now();
+        if (Date.now() - buildingSince > 90_000) { setJourney({ kind: "none" }); return; }
+        setJourney((prev) => (prev?.kind === "building" ? prev : st));
+        pollTimer = window.setTimeout(() => check(false), 3000);
+      } else {
+        setJourney(st);
+      }
+    };
+    check(true);
+    return () => { stopped = true; window.clearTimeout(cap); if (pollTimer) window.clearTimeout(pollTimer); };
   }, [validId]);
 
   // EMAIL-LINK SUNSET 2027-01-11: backstop for the index.html R2a stopgap (same
@@ -979,10 +996,12 @@ export default function Results() {
       <main>
         {/* Paywall journey video (2026-12-05): when this person's video is ready it IS the top of the
             page and replaces the pain-stats hero (Charles: the hero repeated the video). */}
-        {journey && validId ? (
+        {journey?.kind === "building" ? (
+          <JourneyLoading startedAt={journey.startedAt} />
+        ) : journey?.kind === "ready" && validId ? (
           <JourneyVideo
             userId={validId}
-            video={journey}
+            video={journey.video}
             onKeepGoing={() => document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           />
         ) : (

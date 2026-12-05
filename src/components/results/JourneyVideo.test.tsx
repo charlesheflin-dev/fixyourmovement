@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import JourneyVideo, { JOURNEY_URL, fetchJourneyVideo, type JourneyVideoData } from "./JourneyVideo";
+import JourneyVideo, { JOURNEY_URL, JourneyLoading, fetchJourneyVideo, type JourneyVideoData } from "./JourneyVideo";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -52,13 +52,24 @@ describe("JourneyVideo", () => {
     expect(fetchMock).toHaveBeenCalledWith(`${JOURNEY_URL}?userId=${USER}`);
   });
 
-  it("returns no video unless it is ready (so the page keeps its normal hero)", async () => {
+  it("maps the function's answer to ready / building / none (errors = none, so the page keeps its hero)", async () => {
     stubFetch({ status: "none" });
-    expect(await fetchJourneyVideo(USER)).toBeNull();
+    expect((await fetchJourneyVideo(USER)).kind).toBe("none");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    expect(await fetchJourneyVideo(USER)).toBeNull();
+    expect((await fetchJourneyVideo(USER)).kind).toBe("none");
+    stubFetch({ status: "building", startedAt: "2026-12-05T18:00:00Z" });
+    expect(await fetchJourneyVideo(USER)).toEqual({ kind: "building", startedAt: "2026-12-05T18:00:00Z" });
     stubFetch(READY);
-    expect(await fetchJourneyVideo(USER)).not.toBeNull();
+    expect((await fetchJourneyVideo(USER)).kind).toBe("ready");
+  });
+
+  it("shows a progress bar while the video is being built", async () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<JourneyLoading startedAt={new Date().toISOString()} />); });
+    expect(host.textContent).toContain("Building your personal 7-day report");
+    expect(host.querySelector('[role="progressbar"]')).not.toBeNull();
   });
 
   it("shows the first scene with its subtitle and a play button when ready", async () => {

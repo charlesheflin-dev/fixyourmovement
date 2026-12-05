@@ -6,8 +6,8 @@ import { ArrowRight, Check, Play, RotateCcw } from "lucide-react";
 // A personal "your first week" video drawn live from the person's own check-ins, narrated scene by
 // scene. Data + short-lived audio URLs come from the app's public journey-video function, fetched by
 // Results.tsx (fetchJourneyVideo) before the page renders: when a video is ready it REPLACES the
-// pain-stats hero at the top of the page (Charles 2026-12-05: the hero repeated the video); everyone
-// without a video keeps the old hero.
+// pain-stats hero at the top of the page (Charles 2026-12-05: the hero repeated the video); while it
+// is being built the same spot shows <JourneyLoading>; everyone without a video keeps the old hero.
 // Never autoplays (Charles 2026-12-05): a poster invites the person to press play; playback is
 // always with sound, subtitles on. One <audio> element is reused for every scene so the first tap
 // unlocks sound on iOS.
@@ -29,15 +29,23 @@ export interface JourneyData {
 interface JourneyResponse { status: string; scenes?: JourneyScene[]; data?: JourneyData }
 export interface JourneyVideoData { scenes: JourneyScene[]; data: JourneyData }
 
-// null = no ready video (or any error). Never throws.
-export async function fetchJourneyVideo(userId: string): Promise<JourneyVideoData | null> {
+// The video is built on demand the first time this page is opened after the 7th check-in (~25 s).
+// "building" → show <JourneyLoading> and poll; "none" (or any error) → the page keeps its normal hero.
+export type JourneyStatus =
+  | { kind: "ready"; video: JourneyVideoData }
+  | { kind: "building"; startedAt: string }
+  | { kind: "none" };
+
+export async function fetchJourneyVideo(userId: string): Promise<JourneyStatus> {
   try {
     const r = await fetch(`${JOURNEY_URL}?userId=${encodeURIComponent(userId)}`);
-    if (!r.ok) return null;
-    const d: JourneyResponse = await r.json();
-    return d?.status === "ready" && d.scenes?.length && d.data ? { scenes: d.scenes, data: d.data } : null;
+    if (!r.ok) return { kind: "none" };
+    const d: JourneyResponse & { startedAt?: string } = await r.json();
+    if (d?.status === "ready" && d.scenes?.length && d.data) return { kind: "ready", video: { scenes: d.scenes, data: d.data } };
+    if (d?.status === "building") return { kind: "building", startedAt: d.startedAt ?? new Date().toISOString() };
+    return { kind: "none" };
   } catch {
-    return null;
+    return { kind: "none" };
   }
 }
 
@@ -231,6 +239,53 @@ export default function JourneyVideo({ userId, video, onKeepGoing }: { userId: s
   );
 }
 
+// ── Loading (while the 7-day video is being built, ~25 s) ───────────────────────────────────
+
+const BUILD_EXPECTED_MS = 35_000;
+const BUILD_STEPS = ["Reading your 7 check-ins", "Adding up the work you did", "Writing your overview", "Recording the narration", "Almost ready"];
+
+export function JourneyLoading({ startedAt }: { startedAt: string }) {
+  const started = Date.parse(startedAt) || Date.now();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(t);
+  }, []);
+  const elapsed = Math.max(0, now - started);
+  // Eases toward 95% over the expected build time, then creeps; never claims 100% until it is ready.
+  const pct = Math.min(95, 95 * (1 - Math.exp(-2.2 * elapsed / BUILD_EXPECTED_MS)));
+  const step = BUILD_STEPS[Math.min(BUILD_STEPS.length - 1, Math.floor((elapsed / BUILD_EXPECTED_MS) * (BUILD_STEPS.length - 1)))];
+  return (
+    <section id="video" className="relative bg-gradient-to-b from-blue-600 to-blue-800 pt-8 pb-20 px-6" aria-label="Your personal results overview is being prepared" aria-busy="true">
+      <div className="max-w-[400px] mx-auto">
+        <div className="text-center mb-5">
+          <span className="inline-flex items-center gap-2 bg-green-500 text-white text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-full">
+            <Check size={14} /> Recovery Week Complete
+          </span>
+          <p className="text-blue-100 text-xs font-bold uppercase tracking-widest mt-4">Your Personal Results Overview</p>
+        </div>
+        <div className="rounded-3xl bg-white shadow-2xl p-6">
+          <p className="text-xs font-bold uppercase tracking-widest text-blue-600">Made just for you</p>
+          <p className="text-2xl font-bold text-slate-900 leading-tight mt-2">Building your personal 7-day report</p>
+          <p className="text-slate-500 text-sm leading-relaxed mt-3">
+            Your check-ins, the work you put in, and your pain trend, turned into a short narrated overview. This takes about 30 seconds.
+          </p>
+          <div className="mt-6 h-3 rounded-full bg-blue-50 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+            <div className="h-full rounded-full bg-blue-600 transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
+          </div>
+          <p className="text-sm font-semibold text-slate-700 mt-3" aria-live="polite">{step}…</p>
+        </div>
+        <p className="text-blue-200 text-xs text-center mt-3">Stay on this page. It appears here when it's ready.</p>
+      </div>
+      <div className="absolute bottom-0 left-0 right-0 overflow-hidden leading-none">
+        <svg viewBox="0 0 1440 60" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" className="w-full h-12">
+          <path d="M0,30 C360,60 1080,0 1440,30 L1440,60 L0,60 Z" fill="white" />
+        </svg>
+      </div>
+    </section>
+  );
+}
+
 // ── Poster (shown until they press play) ─────────────────────────────────────────────────────
 
 function Poster({ data, totalSec, pulse, onPlay }: { data: JourneyData; totalSec: number | null; pulse: boolean; onPlay: () => void }) {
@@ -244,31 +299,31 @@ function Poster({ data, totalSec, pulse, onPlay }: { data: JourneyData; totalSec
     <button
       type="button"
       onClick={onPlay}
-      className="absolute inset-0 w-full h-full text-left bg-gradient-to-b from-blue-600 to-blue-800 text-white flex flex-col p-6"
+      className="absolute inset-0 w-full h-full text-left bg-white text-slate-900 flex flex-col p-6"
       aria-label="Play your personal first-week results overview, with sound"
     >
-      <span className="block text-xs font-bold uppercase tracking-widest text-blue-100">Made just for you</span>
+      <span className="block text-xs font-bold uppercase tracking-widest text-blue-600">Made just for you</span>
       <span className="block text-3xl font-bold leading-tight mt-2">Your first week,<br />in your own numbers</span>
-      <span className="block text-blue-100 text-sm leading-relaxed mt-3">
+      <span className="block text-slate-500 text-sm leading-relaxed mt-3">
         A short narrated walkthrough of your check-ins: where you started, the work you put in, and what comes next.
       </span>
       <span className="flex-1 flex items-center justify-center">
-        <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-white text-blue-700 shadow-2xl">
-          {pulse && <span className="absolute inset-0 rounded-full bg-white/40 animate-ping" />}
+        <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl shadow-blue-600/30">
+          {pulse && <span className="absolute inset-0 rounded-full bg-blue-500/30 animate-ping" />}
           <Play size={40} fill="currentColor" className="relative ml-1" />
         </span>
       </span>
       {stats.length > 0 && (
         <span className="grid gap-2 text-center" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
           {stats.map((x) => (
-            <span key={x.label} className="block rounded-xl bg-white/10 py-2">
-              <span className="block text-xl font-bold">{x.n.toLocaleString()}</span>
-              <span className="block text-[11px] text-blue-100">{x.label}</span>
+            <span key={x.label} className="block rounded-xl bg-blue-50 py-2">
+              <span className="block text-xl font-bold text-blue-700">{x.n.toLocaleString()}</span>
+              <span className="block text-[11px] text-slate-500">{x.label}</span>
             </span>
           ))}
         </span>
       )}
-      <span className="block text-center text-sm font-semibold mt-4">Tap to play · sound on{length}</span>
+      <span className="block text-center text-sm font-semibold text-slate-700 mt-4">Tap to play · sound on{length}</span>
     </button>
   );
 }
