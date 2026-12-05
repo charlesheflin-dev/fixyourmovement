@@ -4,6 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { CheckCircle, TrendingUp, Map, Video, ArrowRight, Shield, Zap, Infinity } from "lucide-react";
 import MemberStories from "@/components/MemberStories";
 import MemberStoriesPreview, { PREVIEW_TESTIMONIAL_IDS } from "@/components/MemberStoriesPreview";
+import JourneyVideo, { JourneyLoading, fetchJourneyVideo, type JourneyStatus } from "@/components/results/JourneyVideo";
 import logo from "@/assets/logo.png";
 
 const GET_RESULTS_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/get-results-data";
@@ -873,6 +874,34 @@ export default function Results() {
   const [notFound, setNotFound] = useState(false);
   const [insights, setInsights] = useState<InsightsData>(FALLBACK_INSIGHTS);
   const [insightsLoading, setInsightsLoading] = useState(true);
+  // Journey video: undefined = still checking. Checked before the page renders so the top of the page
+  // doesn't swap from the hero to the video; the first check is capped at 3 s (then the hero). While
+  // the video is being built (~25 s, first visit after the 7th check-in) the top shows a loading bar
+  // and the page polls every 3 s; after 90 s of building it gives up and shows the hero.
+  const [journey, setJourney] = useState<JourneyStatus | undefined>(validId ? undefined : { kind: "none" });
+  useEffect(() => {
+    if (!validId) { setJourney({ kind: "none" }); return; }
+    let stopped = false;
+    let firstDone = false;
+    let pollTimer: number | undefined;
+    let buildingSince: number | null = null;
+    const cap = window.setTimeout(() => { if (!firstDone) { firstDone = true; setJourney({ kind: "none" }); } }, 3000);
+    const check = async (first: boolean) => {
+      const st = await fetchJourneyVideo(validId);
+      if (stopped) return;
+      if (first) { if (firstDone) return; firstDone = true; window.clearTimeout(cap); }
+      if (st.kind === "building") {
+        buildingSince ??= Date.now();
+        if (Date.now() - buildingSince > 90_000) { setJourney({ kind: "none" }); return; }
+        setJourney((prev) => (prev?.kind === "building" ? prev : st));
+        pollTimer = window.setTimeout(() => check(false), 3000);
+      } else {
+        setJourney(st);
+      }
+    };
+    check(true);
+    return () => { stopped = true; window.clearTimeout(cap); if (pollTimer) window.clearTimeout(pollTimer); };
+  }, [validId]);
 
   // EMAIL-LINK SUNSET 2027-01-11: backstop for the index.html R2a stopgap (same
   // logic) — if an email key is still in the address bar, stash it per-tab and
@@ -935,7 +964,7 @@ export default function Results() {
       .catch(() => { setNotFound(true); setLoading(false); });
   }, [validId, emailParam]);
 
-  if (loading) {
+  if (loading || journey === undefined) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
@@ -965,15 +994,29 @@ export default function Results() {
       <ResultsHeader />
 
       <main>
-        {resultsMode === "improved" && <HeroSection data={data} insights={insights} insightsLoading={insightsLoading} />}
-        {resultsMode === "flat" && <FlatHeroSection data={data} />}
-        {resultsMode === "nologs" && <NoLogsHeroSection />}
+        {/* Paywall journey video (2026-12-05): when this person's video is ready it IS the top of the
+            page and replaces the pain-stats hero (Charles: the hero repeated the video). */}
+        {journey?.kind === "building" ? (
+          <JourneyLoading startedAt={journey.startedAt} />
+        ) : journey?.kind === "ready" && validId ? (
+          <JourneyVideo
+            userId={validId}
+            video={journey.video}
+            onKeepGoing={() => document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          />
+        ) : (
+          <>
+            {resultsMode === "improved" && <HeroSection data={data} insights={insights} insightsLoading={insightsLoading} />}
+            {resultsMode === "flat" && <FlatHeroSection data={data} />}
+            {resultsMode === "nologs" && <NoLogsHeroSection />}
+          </>
+        )}
         {resultsMode === "improved" && <ProgressTrendSection data={data} insights={insights} insightsLoading={insightsLoading} />}
         {resultsMode === "improved" && <AccomplishmentsSection data={data} insights={insights} insightsLoading={insightsLoading} />}
         {resultsMode === "improved" && <RoadmapSection data={data} />}
         <DrJonathanSection />
         <MemberReviewsSection />
-        <NextStepSection />
+        <div id="next-step"><NextStepSection /></div>
         <FinalCtaSection insights={insights} insightsLoading={insightsLoading} />
         {/* Member Stories (2026-11-16) — every mode, after the final CTA; same /checkout target + label */}
         <MemberStories excludeIds={PREVIEW_TESTIMONIAL_IDS} cta={{ label: "Continue My Recovery →", href: CHECKOUT_URL, onClick: () => window.gtag?.("event", "checkout_click", { event_category: "conversion", event_label: "results_stories_cta" }) }} />
