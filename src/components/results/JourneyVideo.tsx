@@ -255,9 +255,29 @@ export function JourneyLoading({ startedAt }: { startedAt: string }) {
   // Eases toward 95% over the expected build time, then creeps; never claims 100% until it is ready.
   const pct = Math.min(95, 95 * (1 - Math.exp(-2.2 * elapsed / BUILD_EXPECTED_MS)));
   const step = BUILD_STEPS[Math.min(BUILD_STEPS.length - 1, Math.floor((elapsed / BUILD_EXPECTED_MS) * (BUILD_STEPS.length - 1)))];
+  // Full-screen and blocking (Charles 2026-12-05): the report page stays hidden and unscrollable until the
+  // video is ready. Results unmounts this when the status turns ready (or gives up after 90 s → normal page).
+  useEffect(() => {
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    window.scrollTo(0, 0);
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+      window.scrollTo(0, 0);
+    };
+  }, []);
   return (
-    <section id="video" className="relative bg-gradient-to-b from-blue-600 to-blue-800 pt-8 pb-20 px-6" aria-label="Your personal results overview is being prepared" aria-busy="true">
-      <div className="max-w-[400px] mx-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Your personal results overview is being prepared"
+      aria-busy="true"
+      className="fixed inset-0 z-[1000] overflow-hidden bg-gradient-to-b from-blue-600 to-blue-800 flex items-center justify-center px-6"
+    >
+      <div className="w-full max-w-[400px]">
         <div className="text-center mb-5">
           <span className="inline-flex items-center gap-2 bg-green-500 text-white text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-full">
             <Check size={14} /> Recovery Week Complete
@@ -275,14 +295,9 @@ export function JourneyLoading({ startedAt }: { startedAt: string }) {
           </div>
           <p className="text-sm font-semibold text-slate-700 mt-3" aria-live="polite">{step}…</p>
         </div>
-        <p className="text-blue-200 text-xs text-center mt-3">Stay on this page. It appears here when it's ready.</p>
+        <p className="text-blue-200 text-xs text-center mt-3">Stay on this page. Your report opens by itself when it's ready.</p>
       </div>
-      <div className="absolute bottom-0 left-0 right-0 overflow-hidden leading-none">
-        <svg viewBox="0 0 1440 60" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" className="w-full h-12">
-          <path d="M0,30 C360,60 1080,0 1440,30 L1440,60 L0,60 Z" fill="white" />
-        </svg>
-      </div>
-    </section>
+    </div>
   );
 }
 

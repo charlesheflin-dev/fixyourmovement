@@ -72,6 +72,22 @@ describe("JourneyVideo", () => {
     expect(host.querySelector('[role="progressbar"]')).not.toBeNull();
   });
 
+  it("covers the page and blocks scrolling while building, then gives the page back", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<JourneyLoading startedAt={new Date().toISOString()} />); });
+    const overlay = host.querySelector('[role="dialog"][aria-modal="true"]') as HTMLElement;
+    expect(overlay).not.toBeNull();
+    expect(overlay.className).toContain("fixed");
+    expect(overlay.className).toContain("inset-0");
+    expect(document.body.style.overflow).toBe("hidden");
+    await act(async () => { root!.unmount(); });
+    root = null;
+    expect(document.body.style.overflow).toBe("");
+  });
+
   it("shows the first scene with its subtitle and a play button when ready", async () => {
     const { host } = await mountWith(READY as JourneyVideoData);
     expect(host.querySelector("#video")).not.toBeNull();
