@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Check, Play, RotateCcw, Volume2 } from "lucide-react";
+import { ArrowRight, Check, Play, RotateCcw } from "lucide-react";
 
 // Paywall journey video (app repo context/library/specs/SPEC-paywall-journey-video.md §9).
 // A personal "your first week" video drawn live from the person's own check-ins, narrated scene by
 // scene. Data + short-lived audio URLs come from the app's public journey-video function. Renders
 // NOTHING unless the video is ready, so the Results page is unchanged for everyone else.
-// Autoplays silently with subtitles when scrolled into view; "Tap for sound" restarts from scene 1
-// with the voice. One <audio> element is reused for every scene so the first tap unlocks sound on iOS.
+// Never autoplays (Charles 2026-12-05): a poster invites the person to press play; playback is
+// always with sound, subtitles on. One <audio> element is reused for every scene so the first tap
+// unlocks sound on iOS.
 
 export const JOURNEY_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/journey-video";
 
@@ -25,8 +26,8 @@ export interface JourneyData {
 }
 interface JourneyResponse { status: string; scenes?: JourneyScene[]; data?: JourneyData }
 
-type Mode = "idle" | "silent" | "sound" | "done";
-const MIN_SCENE_MS = 4500;      // silent mode: long enough to read the subtitle
+type Mode = "idle" | "sound" | "done";
+const MIN_SCENE_MS = 4500;      // a scene with no clip stays up long enough to read the subtitle
 const DEFAULT_SCENE_MS = 6500;  // when a clip's length is unknown
 const GAP_AFTER_CLIP_MS = 600;  // breath between scenes
 
@@ -34,6 +35,7 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
   const [video, setVideo] = useState<{ scenes: JourneyScene[]; data: JourneyData } | null>(null);
   const [mode, setMode] = useState<Mode>("idle");
   const [index, setIndex] = useState(0);
+  const [totalSec, setTotalSec] = useState<number | null>(null);
   const reduce = useReducedMotion();
   const rootRef = useRef<HTMLElement>(null);
   const playerRef = useRef<HTMLAudioElement | null>(null);
@@ -64,6 +66,8 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
       a.preload = "metadata";
       a.addEventListener("loadedmetadata", () => {
         if (Number.isFinite(a.duration)) durationsRef.current[s.id] = a.duration * 1000;
+        const known = Object.values(durationsRef.current);
+        if (known.length === probes.length) setTotalSec(Math.round(known.reduce((t, ms) => t + ms + GAP_AFTER_CLIP_MS, 0) / 1000));
       });
       a.src = s.audioUrl;
       probes.push(a);
@@ -83,18 +87,6 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
     }, 400);
     return () => window.clearTimeout(t);
   }, [video, reduce]);
-
-  // Silent autoplay once it is half in view (not with reduced motion: they press play).
-  useEffect(() => {
-    if (!video || reduce || mode !== "idle") return;
-    const el = rootRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) { setIndex(0); setMode("silent"); io.disconnect(); }
-    }, { threshold: 0.5 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [video, reduce, mode]);
 
   const sendEvent = useCallback((event: "play" | "complete") => {
     fetch(JOURNEY_URL, {
@@ -117,18 +109,18 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
     else finish();
   }, [index, scenes.length, finish]);
 
-  // Scene driver: sound mode follows the clip; silent mode (or a missing clip) follows a timer.
+  // Scene driver: follows each clip; a scene without a clip (or a blocked play) follows a timer.
   useEffect(() => {
-    if (!scene || (mode !== "silent" && mode !== "sound")) return;
+    if (!scene || mode !== "sound") return;
     let timer: number | undefined;
     let stopped = false;
     const go = () => { if (!stopped) { stopped = true; advance(); } };
     const startTimer = () => {
       const ms = Math.max(durationsRef.current[scene.id] ?? DEFAULT_SCENE_MS, MIN_SCENE_MS);
-      timer = window.setTimeout(go, ms + (mode === "sound" ? GAP_AFTER_CLIP_MS : 0));
+      timer = window.setTimeout(go, ms + GAP_AFTER_CLIP_MS);
     };
     const player = playerRef.current;
-    if (mode === "sound" && player && scene.audioUrl) {
+    if (player && scene.audioUrl) {
       player.onended = () => { timer = window.setTimeout(go, GAP_AFTER_CLIP_MS); };
       if (player.src !== scene.audioUrl) player.src = scene.audioUrl;
       if (player.paused) player.play().catch(() => { player.onended = null; startTimer(); });
@@ -167,7 +159,7 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
   return (
     <section id="video" ref={rootRef} className="py-10 px-6 bg-slate-50 border-t border-slate-100" aria-label="Your first week video">
       <div className="max-w-[400px] mx-auto">
-        <p className="text-blue-600 text-xs font-bold uppercase tracking-widest text-center mb-3">Your First Week</p>
+        <p className="text-blue-600 text-xs font-bold uppercase tracking-widest text-center mb-3">Your Personal Results Overview</p>
 
         <div className="relative aspect-[9/16] rounded-3xl bg-white shadow-xl border border-slate-200 overflow-hidden flex flex-col">
           {/* Scene progress */}
@@ -202,27 +194,7 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
           </div>
 
           {/* Controls */}
-          {mode === "idle" && (
-            <button
-              type="button"
-              onClick={startSound}
-              className="absolute inset-0 flex items-center justify-center bg-slate-900/30"
-              aria-label="Play your first week video with sound"
-            >
-              <span className="flex items-center gap-2 bg-blue-600 text-white font-bold px-6 py-4 rounded-full shadow-lg">
-                <Play size={20} fill="currentColor" /> Play my first week
-              </span>
-            </button>
-          )}
-          {mode === "silent" && (
-            <button
-              type="button"
-              onClick={startSound}
-              className="absolute top-8 right-4 flex items-center gap-1.5 bg-slate-900/80 text-white text-sm font-semibold px-3 py-2 rounded-full"
-            >
-              <Volume2 size={16} /> Tap for sound
-            </button>
-          )}
+          {mode === "idle" && <Poster data={data} totalSec={totalSec} pulse={!reduce} onPlay={startSound} />}
           {mode === "done" && (
             <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-white via-white to-white/0 pt-16 flex flex-col gap-2">
               <button
@@ -233,7 +205,7 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
                 Keep going <ArrowRight size={18} />
               </button>
               <button type="button" onClick={startSound} className="flex items-center justify-center gap-1.5 text-slate-500 text-sm py-1">
-                <RotateCcw size={14} /> Watch again with sound
+                <RotateCcw size={14} /> Watch again
               </button>
             </div>
           )}
@@ -242,6 +214,48 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
         <p className="text-slate-400 text-xs text-center mt-3">Narrated by Dr. Jonathan's AI assistant, from your own check-ins.</p>
       </div>
     </section>
+  );
+}
+
+// ── Poster (shown until they press play) ─────────────────────────────────────────────────────
+
+function Poster({ data, totalSec, pulse, onPlay }: { data: JourneyData; totalSec: number | null; pulse: boolean; onPlay: () => void }) {
+  const stats = [
+    { n: data.daysNow, label: "check-in days" },
+    { n: data.totalReps, label: "reps done" },
+    { n: data.minutesHeld, label: "min of holds" },
+  ].filter((x) => x.n > 0);
+  const length = totalSec ? ` · ${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}` : "";
+  return (
+    <button
+      type="button"
+      onClick={onPlay}
+      className="absolute inset-0 w-full h-full text-left bg-gradient-to-b from-blue-600 to-blue-800 text-white flex flex-col p-6"
+      aria-label="Play your personal first-week results overview, with sound"
+    >
+      <span className="block text-xs font-bold uppercase tracking-widest text-blue-100">Made just for you</span>
+      <span className="block text-3xl font-bold leading-tight mt-2">Your first week,<br />in your own numbers</span>
+      <span className="block text-blue-100 text-sm leading-relaxed mt-3">
+        A short narrated walkthrough of your check-ins: where you started, the work you put in, and what comes next.
+      </span>
+      <span className="flex-1 flex items-center justify-center">
+        <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-white text-blue-700 shadow-2xl">
+          {pulse && <span className="absolute inset-0 rounded-full bg-white/40 animate-ping" />}
+          <Play size={40} fill="currentColor" className="relative ml-1" />
+        </span>
+      </span>
+      {stats.length > 0 && (
+        <span className="grid gap-2 text-center" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
+          {stats.map((x) => (
+            <span key={x.label} className="block rounded-xl bg-white/10 py-2">
+              <span className="block text-xl font-bold">{x.n.toLocaleString()}</span>
+              <span className="block text-[11px] text-blue-100">{x.label}</span>
+            </span>
+          ))}
+        </span>
+      )}
+      <span className="block text-center text-sm font-semibold mt-4">Tap to play · sound on{length}</span>
+    </button>
   );
 }
 

@@ -56,7 +56,18 @@ describe("JourneyVideo", () => {
     expect(host.querySelector("#video")).not.toBeNull();
     expect(host.textContent).toContain("Your first check-in");
     expect(host.textContent).toContain("On day 1, your pain was at a 6.");
-    expect(host.textContent).toContain("Play my first week");
+    expect(host.textContent).toContain("Tap to play");
+    expect(host.textContent).toContain("in your own numbers");
+    expect(host.textContent).toContain("300"); // their reps on the poster
     expect(host.textContent).not.toMatch(/\$|price|checkout/i);
+  });
+
+  it("never plays until the person presses play", async () => {
+    const { host } = await mountWith(READY);
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+    const btn = host.querySelector('button[aria-label^="Play your personal"]') as HTMLButtonElement;
+    expect(btn).not.toBeNull();
+    await act(async () => { btn.click(); });
+    expect(host.querySelector('button[aria-label^="Play your personal"]')).toBeNull();
   });
 });
