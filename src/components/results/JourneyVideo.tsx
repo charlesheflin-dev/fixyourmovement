@@ -76,9 +76,12 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
 
   // Deep link from the wall / DM: /results/{id}#video
   useEffect(() => {
-    if (video && window.location.hash === "#video") {
+    if (!video || window.location.hash !== "#video") return;
+    // Wait a beat: the page above (hero, fonts) is still settling when the video first renders.
+    const t = window.setTimeout(() => {
       rootRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    }
+    }, 400);
+    return () => window.clearTimeout(t);
   }, [video, reduce]);
 
   // Silent autoplay once it is half in view (not with reduced motion: they press play).
@@ -312,7 +315,9 @@ function DayTiles({ data, days, animate, highlightLast }: { data: JourneyData; d
         })}
       </div>
       <p className="text-sm text-slate-600 mt-4">
-        {days >= 7 ? "7 check-in days" : `${days} check-in days`} · longest run <span className="font-bold text-slate-900">{data.longestRun} in a row</span>
+        {days >= 7
+          ? "7 check-in days"
+          : <>{days} check-in days · longest run <span className="font-bold text-slate-900">{data.longestRun} in a row</span></>}
       </p>
     </Card>
   );
@@ -361,7 +366,10 @@ function PainChart({ pains, animate }: { pains: Array<number | null>; animate: b
   const pts = pains
     .map((p, i) => (p == null ? null : { i, p, x: PAD + (i * (W - PAD * 2)) / (n - 1), y: PAD + ((10 - p) * (H - PAD * 2)) / 10 }))
     .filter((v): v is { i: number; p: number; x: number; y: number } => v !== null);
-  const lowest = pts.reduce<number | null>((m, v) => (m == null || v.p < m ? v.p : m), null);
+  // Highlight one lowest point (the latest one) — and none when the line is flat.
+  const minP = Math.min(...pts.map((v) => v.p));
+  const maxP = Math.max(...pts.map((v) => v.p));
+  const lowestIdx = pts.length && minP < maxP ? [...pts].reverse().find((v) => v.p === minP)!.i : -1;
   const d = pts.map((v, k) => `${k === 0 ? "M" : "L"}${v.x.toFixed(1)},${v.y.toFixed(1)}`).join(" ");
   return (
     <Card>
@@ -391,7 +399,7 @@ function PainChart({ pains, animate }: { pains: Array<number | null>; animate: b
         )}
         {pts.map((v) => (
           <g key={v.i}>
-            <circle cx={v.x} cy={v.y} r={v.p === lowest ? 6 : 4} fill={v.p === lowest ? "#16A34A" : "#2563EB"} stroke="#fff" strokeWidth={2} />
+            <circle cx={v.x} cy={v.y} r={v.i === lowestIdx ? 6 : 4} fill={v.i === lowestIdx ? "#16A34A" : "#2563EB"} stroke="#fff" strokeWidth={2} />
             <text x={v.x} y={v.y - 10} fontSize={10} textAnchor="middle" fill="#334155" fontWeight={600}>{v.p}</text>
           </g>
         ))}
