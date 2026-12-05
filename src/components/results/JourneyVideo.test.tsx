@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import JourneyVideo, { JOURNEY_URL } from "./JourneyVideo";
+import JourneyVideo, { JOURNEY_URL, fetchJourneyVideo, type JourneyVideoData } from "./JourneyVideo";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -9,16 +9,21 @@ const USER = "11111111-2222-3333-4444-555555555555";
 let root: Root | null = null;
 let host: HTMLDivElement | null = null;
 
-async function mountWith(response: unknown) {
+function stubFetch(response: unknown) {
   const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => response });
   vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+async function mountWith(video: JourneyVideoData) {
+  const fetchMock = stubFetch({ ok: true });
   // jsdom has no media playback
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  await act(async () => { root!.render(<JourneyVideo userId={USER} onKeepGoing={() => {}} />); });
+  await act(async () => { root!.render(<JourneyVideo userId={USER} video={video} onKeepGoing={() => {}} />); });
   await act(async () => { await Promise.resolve(); });
   return { host, fetchMock };
 }
@@ -31,7 +36,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const READY = {
+const READY: JourneyVideoData & { status: string } = {
   status: "ready",
   scenes: [
     { id: "s1", caption: "Your first check-in", voice: "On day 1, your pain was at a 6.", audioUrl: null },
@@ -42,17 +47,22 @@ const READY = {
 
 describe("JourneyVideo", () => {
   it("asks the journey-video function for this person only", async () => {
-    const { fetchMock } = await mountWith({ status: "none" });
+    const fetchMock = stubFetch({ status: "none" });
+    await fetchJourneyVideo(USER);
     expect(fetchMock).toHaveBeenCalledWith(`${JOURNEY_URL}?userId=${USER}`);
   });
 
-  it("renders nothing when there is no ready video", async () => {
-    const { host } = await mountWith({ status: "none" });
-    expect(host.innerHTML).toBe("");
+  it("returns no video unless it is ready (so the page keeps its normal hero)", async () => {
+    stubFetch({ status: "none" });
+    expect(await fetchJourneyVideo(USER)).toBeNull();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+    expect(await fetchJourneyVideo(USER)).toBeNull();
+    stubFetch(READY);
+    expect(await fetchJourneyVideo(USER)).not.toBeNull();
   });
 
   it("shows the first scene with its subtitle and a play button when ready", async () => {
-    const { host } = await mountWith(READY);
+    const { host } = await mountWith(READY as JourneyVideoData);
     expect(host.querySelector("#video")).not.toBeNull();
     expect(host.textContent).toContain("Your first check-in");
     expect(host.textContent).toContain("On day 1, your pain was at a 6.");
@@ -63,7 +73,7 @@ describe("JourneyVideo", () => {
   });
 
   it("never plays until the person presses play", async () => {
-    const { host } = await mountWith(READY);
+    const { host } = await mountWith(READY as JourneyVideoData);
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
     const btn = host.querySelector('button[aria-label^="Play your personal"]') as HTMLButtonElement;
     expect(btn).not.toBeNull();

@@ -4,7 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { CheckCircle, TrendingUp, Map, Video, ArrowRight, Shield, Zap, Infinity } from "lucide-react";
 import MemberStories from "@/components/MemberStories";
 import MemberStoriesPreview, { PREVIEW_TESTIMONIAL_IDS } from "@/components/MemberStoriesPreview";
-import JourneyVideo from "@/components/results/JourneyVideo";
+import JourneyVideo, { fetchJourneyVideo, type JourneyVideoData } from "@/components/results/JourneyVideo";
 import logo from "@/assets/logo.png";
 
 const GET_RESULTS_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/get-results-data";
@@ -874,6 +874,17 @@ export default function Results() {
   const [notFound, setNotFound] = useState(false);
   const [insights, setInsights] = useState<InsightsData>(FALLBACK_INSIGHTS);
   const [insightsLoading, setInsightsLoading] = useState(true);
+  // Journey video: undefined = still checking, null = none. Checked before the page renders so the
+  // top of the page doesn't swap from the hero to the video. Capped at 3 s: a slow check never holds
+  // the page; it just shows the hero.
+  const [journey, setJourney] = useState<JourneyVideoData | null | undefined>(validId ? undefined : null);
+  useEffect(() => {
+    if (!validId) { setJourney(null); return; }
+    let done = false;
+    const cap = window.setTimeout(() => { if (!done) { done = true; setJourney(null); } }, 3000);
+    fetchJourneyVideo(validId).then((v) => { if (!done) { done = true; window.clearTimeout(cap); setJourney(v); } });
+    return () => { done = true; window.clearTimeout(cap); };
+  }, [validId]);
 
   // EMAIL-LINK SUNSET 2027-01-11: backstop for the index.html R2a stopgap (same
   // logic) — if an email key is still in the address bar, stash it per-tab and
@@ -936,7 +947,7 @@ export default function Results() {
       .catch(() => { setNotFound(true); setLoading(false); });
   }, [validId, emailParam]);
 
-  if (loading) {
+  if (loading || journey === undefined) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
@@ -966,15 +977,20 @@ export default function Results() {
       <ResultsHeader />
 
       <main>
-        {resultsMode === "improved" && <HeroSection data={data} insights={insights} insightsLoading={insightsLoading} />}
-        {resultsMode === "flat" && <FlatHeroSection data={data} />}
-        {resultsMode === "nologs" && <NoLogsHeroSection />}
-        {/* Paywall journey video (2026-12-05) — renders nothing unless this person's video is ready */}
-        {validId && (
+        {/* Paywall journey video (2026-12-05): when this person's video is ready it IS the top of the
+            page and replaces the pain-stats hero (Charles: the hero repeated the video). */}
+        {journey && validId ? (
           <JourneyVideo
             userId={validId}
+            video={journey}
             onKeepGoing={() => document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           />
+        ) : (
+          <>
+            {resultsMode === "improved" && <HeroSection data={data} insights={insights} insightsLoading={insightsLoading} />}
+            {resultsMode === "flat" && <FlatHeroSection data={data} />}
+            {resultsMode === "nologs" && <NoLogsHeroSection />}
+          </>
         )}
         {resultsMode === "improved" && <ProgressTrendSection data={data} insights={insights} insightsLoading={insightsLoading} />}
         {resultsMode === "improved" && <AccomplishmentsSection data={data} insights={insights} insightsLoading={insightsLoading} />}

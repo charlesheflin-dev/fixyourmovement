@@ -4,8 +4,10 @@ import { ArrowRight, Check, Play, RotateCcw } from "lucide-react";
 
 // Paywall journey video (app repo context/library/specs/SPEC-paywall-journey-video.md §9).
 // A personal "your first week" video drawn live from the person's own check-ins, narrated scene by
-// scene. Data + short-lived audio URLs come from the app's public journey-video function. Renders
-// NOTHING unless the video is ready, so the Results page is unchanged for everyone else.
+// scene. Data + short-lived audio URLs come from the app's public journey-video function, fetched by
+// Results.tsx (fetchJourneyVideo) before the page renders: when a video is ready it REPLACES the
+// pain-stats hero at the top of the page (Charles 2026-12-05: the hero repeated the video); everyone
+// without a video keeps the old hero.
 // Never autoplays (Charles 2026-12-05): a poster invites the person to press play; playback is
 // always with sound, subtitles on. One <audio> element is reused for every scene so the first tap
 // unlocks sound on iOS.
@@ -25,14 +27,26 @@ export interface JourneyData {
   lowestPain: number | null;
 }
 interface JourneyResponse { status: string; scenes?: JourneyScene[]; data?: JourneyData }
+export interface JourneyVideoData { scenes: JourneyScene[]; data: JourneyData }
+
+// null = no ready video (or any error). Never throws.
+export async function fetchJourneyVideo(userId: string): Promise<JourneyVideoData | null> {
+  try {
+    const r = await fetch(`${JOURNEY_URL}?userId=${encodeURIComponent(userId)}`);
+    if (!r.ok) return null;
+    const d: JourneyResponse = await r.json();
+    return d?.status === "ready" && d.scenes?.length && d.data ? { scenes: d.scenes, data: d.data } : null;
+  } catch {
+    return null;
+  }
+}
 
 type Mode = "idle" | "sound" | "done";
 const MIN_SCENE_MS = 4500;      // a scene with no clip stays up long enough to read the subtitle
 const DEFAULT_SCENE_MS = 6500;  // when a clip's length is unknown
 const GAP_AFTER_CLIP_MS = 600;  // breath between scenes
 
-export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; onKeepGoing: () => void }) {
-  const [video, setVideo] = useState<{ scenes: JourneyScene[]; data: JourneyData } | null>(null);
+export default function JourneyVideo({ userId, video, onKeepGoing }: { userId: string; video: JourneyVideoData; onKeepGoing: () => void }) {
   const [mode, setMode] = useState<Mode>("idle");
   const [index, setIndex] = useState(0);
   const [totalSec, setTotalSec] = useState<number | null>(null);
@@ -42,18 +56,6 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
   const durationsRef = useRef<Record<string, number>>({});
   const playSentRef = useRef(false);
   const completeSentRef = useRef(false);
-
-  // Load. Anything but a ready video → render nothing.
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`${JOURNEY_URL}?userId=${encodeURIComponent(userId)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: JourneyResponse | null) => {
-        if (!cancelled && d?.status === "ready" && d.scenes?.length && d.data) setVideo({ scenes: d.scenes, data: d.data });
-      })
-      .catch(() => { /* no video */ });
-    return () => { cancelled = true; };
-  }, [userId]);
 
   // One reusable player + clip lengths (metadata only, nothing downloads in full until played).
   useEffect(() => {
@@ -96,7 +98,7 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
     }).catch(() => { /* counters are best-effort */ });
   }, [userId]);
 
-  const scenes = video?.scenes ?? [];
+  const scenes = video.scenes;
   const scene = scenes[index];
 
   const finish = useCallback(() => {
@@ -153,15 +155,20 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
     if (!playSentRef.current) { playSentRef.current = true; sendEvent("play"); }
   };
 
-  if (!video || !scene) return null;
+  if (!scene) return null;
   const { data } = video;
 
   return (
-    <section id="video" ref={rootRef} className="py-10 px-6 bg-slate-50 border-t border-slate-100" aria-label="Your first week video">
+    <section id="video" ref={rootRef} className="relative bg-gradient-to-b from-blue-600 to-blue-800 pt-8 pb-20 px-6" aria-label="Your personal results overview">
       <div className="max-w-[400px] mx-auto">
-        <p className="text-blue-600 text-xs font-bold uppercase tracking-widest text-center mb-3">Your Personal Results Overview</p>
+        <div className="text-center mb-5">
+          <span className="inline-flex items-center gap-2 bg-green-500 text-white text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-full">
+            <Check size={14} /> Recovery Week Complete
+          </span>
+          <p className="text-blue-100 text-xs font-bold uppercase tracking-widest mt-4">Your Personal Results Overview</p>
+        </div>
 
-        <div className="relative aspect-[9/16] rounded-3xl bg-white shadow-xl border border-slate-200 overflow-hidden flex flex-col">
+        <div className="relative aspect-[9/16] rounded-3xl bg-white shadow-2xl ring-1 ring-white/30 overflow-hidden flex flex-col">
           {/* Scene progress */}
           <div className="flex gap-1 px-4 pt-4">
             {scenes.map((s, i) => (
@@ -211,7 +218,14 @@ export default function JourneyVideo({ userId, onKeepGoing }: { userId: string; 
           )}
         </div>
 
-        <p className="text-slate-400 text-xs text-center mt-3">Narrated by Dr. Jonathan's AI assistant, from your own check-ins.</p>
+        <p className="text-blue-200 text-xs text-center mt-3">Narrated by Dr. Jonathan's AI assistant, from your own check-ins.</p>
+      </div>
+
+      {/* Wave bottom edge (same as the hero it replaces) */}
+      <div className="absolute bottom-0 left-0 right-0 overflow-hidden leading-none">
+        <svg viewBox="0 0 1440 60" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" className="w-full h-12">
+          <path d="M0,30 C360,60 1080,0 1440,30 L1440,60 L0,60 Z" fill="white" />
+        </svg>
       </div>
     </section>
   );
