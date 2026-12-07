@@ -23,7 +23,7 @@ async function mountWith(video: JourneyVideoData) {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  await act(async () => { root!.render(<JourneyVideo userId={USER} video={video} checkoutHref="/checkout" />); });
+  await act(async () => { root!.render(<JourneyVideo userId={USER} video={video} onKeepGoing={() => {}} />); });
   await act(async () => { await Promise.resolve(); });
   return { host, fetchMock };
 }
@@ -144,8 +144,9 @@ describe("JourneyVideo", () => {
       await act(async () => { v.dispatchEvent(new Event("ended")); vi.advanceTimersByTime(800); });
       expect(v.getAttribute("src")).toContain("d307bbf06897ede739a4e2b0de7fff30");
       await act(async () => { v.dispatchEvent(new Event("ended")); });
-      expect(host.textContent).toContain("I'm Ready for More");
-      expect((host.querySelector('a[href="/checkout"]'))).not.toBeNull();
+      expect(host.textContent).toContain("Keep going");
+      expect(host.textContent).toContain("Watch again");
+      expect(host.querySelector('#video a[href*="checkout"]')).toBeNull(); // end card never jumps to checkout
     } finally {
       vi.useRealTimers();
     }

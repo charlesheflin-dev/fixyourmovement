@@ -11,9 +11,10 @@ import { ArrowRight, Check, Play, RotateCcw } from "lucide-react";
 //                   is skipped: his outro closes instead)
 //       zoom out    the last slide shrinks away and he comes back in
 //   3 · What's next Dr. Jonathan on camera (Stream); freezes on his closing smile under the end card
+//                   ("Keep going" + "Watch again", as before: no jump straight to checkout, Charles 2026-12-06)
 // The intro and outro play only around a week voiced in his cloned voice (voiceId). Weeks voiced in the
 // older narrator voice play alone, with s6, as before. ONE <video> element plays every part, so the first
-// play() inside the tap unlocks sound for the rest on iOS. Never autoplays; captions on, CC toggle.
+// play() inside the tap unlocks sound for the rest on iOS. The end card's "Keep going" scrolls on down the page. Never autoplays; captions on, CC toggle.
 // Stream serves HLS (Safari / iOS / most Android play it natively); other browsers get the MP4 download,
 // which needs MP4 downloads enabled on both Stream videos. A part that cannot load is skipped.
 
@@ -144,13 +145,11 @@ function streamSrc(el: HTMLMediaElement, id: string): string {
 const fmtLength = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 export default function JourneyVideo({
-  userId, video, checkoutHref, onCtaClick, readyTargetId,
+  userId, video, onKeepGoing,
 }: {
   userId: string;
   video: JourneyVideoData;
-  checkoutHref: string;
-  onCtaClick?: () => void;
-  readyTargetId?: string; // scrolled into view if the video ends while the player is off screen
+  onKeepGoing: () => void; // end-card button: scrolls on down the page (as before), never straight to checkout
 }) {
   const reduce = useReducedMotion();
   const withDJ = hasDrJonathanParts(video);
@@ -219,11 +218,7 @@ export default function JourneyVideo({
     setMode("done");
     setZoom(null);
     if (!completeSentRef.current) { completeSentRef.current = true; sendEvent("complete"); }
-    const r = rootRef.current?.getBoundingClientRect();
-    if (r && readyTargetId && (r.bottom < 0 || r.top > window.innerHeight)) {
-      document.getElementById(readyTargetId)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-    }
-  }, [sendEvent, readyTargetId, reduce]);
+  }, [sendEvent]);
 
   // Driver. Kept in refs (refreshed every render) because "play item i" and "go to the next item"
   // call each other, and the media event listeners must always see the current versions.
@@ -481,14 +476,13 @@ export default function JourneyVideo({
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center">
             {!withDJ && <img src={POSTER_URL} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: "50% 22%" }} />}
             <span className="absolute inset-0 bg-black/55" />
-            <p className="relative text-white text-2xl font-extrabold leading-tight">Ready for what's next?</p>
-            <a
-              href={checkoutHref}
-              onClick={() => onCtaClick?.()}
-              className="relative mt-5 w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg py-4 rounded-xl shadow-lg shadow-blue-600/30"
+            <button
+              type="button"
+              onClick={onKeepGoing}
+              className="relative w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg py-4 rounded-xl shadow-lg shadow-blue-600/30"
             >
-              I'm Ready for More <ArrowRight size={20} />
-            </a>
+              Keep going <ArrowRight size={20} />
+            </button>
             <button type="button" onClick={start} className="relative mt-4 flex items-center gap-1.5 text-white/90 text-sm font-semibold">
               <RotateCcw size={14} /> Watch again
             </button>

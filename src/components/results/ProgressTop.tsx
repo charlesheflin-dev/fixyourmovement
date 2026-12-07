@@ -18,13 +18,14 @@ const CALM = { phase: -1, step: "Start", name: "Calm", caption: "Settle symptoms
 export const READY_SECTION_ID = "ready-for-more";
 
 export default function ProgressTop({
-  userId, video, currentPhase, checkoutHref, onCta,
+  userId, video, currentPhase, checkoutHref, onCta, onKeepGoing,
 }: {
   userId: string;
   video: JourneyVideoData;
   currentPhase: number;
   checkoutHref: string;
-  onCta: (where: "top" | "end_card") => void;
+  onCta: () => void;
+  onKeepGoing: () => void;
 }) {
   const chips = weekChips(video.data);
   const steps = currentPhase === -1 ? [CALM, ...PHASES] : PHASES;
@@ -47,9 +48,7 @@ export default function ProgressTop({
           <JourneyVideo
             userId={userId}
             video={video}
-            checkoutHref={checkoutHref}
-            onCtaClick={() => onCta("end_card")}
-            readyTargetId={READY_SECTION_ID}
+            onKeepGoing={onKeepGoing}
           />
           <p className="mt-3 text-center text-slate-500 text-xs leading-relaxed max-w-[400px] mx-auto">
             {hasDrJonathanParts(video)
@@ -103,7 +102,7 @@ export default function ProgressTop({
           <p className="mt-7 text-center text-lg font-bold text-slate-900">Ready for what's next?</p>
           <a
             href={checkoutHref}
-            onClick={() => onCta("top")}
+            onClick={onCta}
             className="mt-3 flex w-full items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg py-4 rounded-xl transition-colors shadow-lg shadow-blue-600/25"
           >
             I'm Ready for More <ArrowRight size={20} />

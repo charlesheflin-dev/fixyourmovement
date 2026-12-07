@@ -1054,7 +1054,8 @@ export default function Results() {
             video={journey.video}
             currentPhase={pageData.currentPhase}
             checkoutHref={CHECKOUT_URL}
-            onCta={(where) => window.gtag?.("event", "checkout_click", { event_category: "conversion", event_label: where === "top" ? "results_ready_for_more" : "results_video_end_card" })}
+            onCta={() => window.gtag?.("event", "checkout_click", { event_category: "conversion", event_label: "results_ready_for_more" })}
+            onKeepGoing={() => document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           />
         ) : (
           <>
