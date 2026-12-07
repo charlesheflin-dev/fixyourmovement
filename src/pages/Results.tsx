@@ -226,7 +226,7 @@ function ProgressTrendSection({ data, insights, insightsLoading, video }: { data
   const showCapacity = capacityValues.length > 0 && flatCapacityCount / capacityValues.length < 0.8;
 
   return (
-    <section className="py-10 px-6 bg-white border-t border-slate-100">
+    <section id="progress-trend" className="scroll-mt-16 py-10 px-6 bg-white border-t border-slate-100">
       <div className="max-w-lg mx-auto">
 
         {/* Label */}
@@ -1055,7 +1055,7 @@ export default function Results() {
             currentPhase={pageData.currentPhase}
             checkoutHref={CHECKOUT_URL}
             onCta={() => window.gtag?.("event", "checkout_click", { event_category: "conversion", event_label: "results_ready_for_more" })}
-            onKeepGoing={() => document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onKeepGoing={() => (document.getElementById("progress-trend") ?? document.getElementById("next-step"))?.scrollIntoView({ behavior: "smooth", block: "start" })}
           />
         ) : (
           <>
