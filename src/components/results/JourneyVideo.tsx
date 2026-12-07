@@ -685,16 +685,20 @@ function CountUp({ to, animate }: { to: number; animate: boolean }) {
 }
 
 function WorkCard({ data, animate }: { data: JourneyData; animate: boolean }) {
+  // Calm Mode check-ins mostly store ticks without reps: lead with exercise days, never a big "0 reps".
+  const daysFirst = data.totalReps === 0 && data.sessions > 0;
   return (
     <Card>
       <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">Your work</p>
-      <p className="text-5xl font-bold text-slate-900 mt-3"><CountUp to={data.totalReps} animate={animate} /></p>
-      <p className="text-slate-500 text-sm">reps completed</p>
-      <div className="mt-4 pt-4 border-t border-slate-100 flex justify-between text-sm">
-        <span className="text-slate-500">Holds &amp; stretches</span>
-        <span className="font-bold text-slate-900">{data.minutesHeld} min</span>
-      </div>
-      {data.sessions > 0 && (
+      <p className="text-5xl font-bold text-slate-900 mt-3"><CountUp to={daysFirst ? data.sessions : data.totalReps} animate={animate} /></p>
+      <p className="text-slate-500 text-sm">{daysFirst ? "exercise days" : "reps completed"}</p>
+      {(!daysFirst || data.minutesHeld > 0) && (
+        <div className="mt-4 pt-4 border-t border-slate-100 flex justify-between text-sm">
+          <span className="text-slate-500">Holds &amp; stretches</span>
+          <span className="font-bold text-slate-900">{data.minutesHeld} min</span>
+        </div>
+      )}
+      {!daysFirst && data.sessions > 0 && (
         <div className="mt-2 flex justify-between text-sm">
           <span className="text-slate-500">Exercise days</span>
           <span className="font-bold text-slate-900">{data.sessions}</span>

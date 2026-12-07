@@ -168,6 +168,18 @@ describe("JourneyVideo", () => {
     }
   });
 
+  it("exercise slide leads with exercise days when the check-ins have ticks but no reps (Calm Mode)", async () => {
+    const calm: JourneyVideoData = {
+      voiceId: "OF8aycveTXJGiYWzf5IN",
+      scenes: [{ id: "s3", caption: "7 exercise days", voice: "You did your exercises on 7 of your check-in days.", audioUrl: "https://x.test/s3.mp3" }],
+      data: { ...DATA, totalReps: 0, minutesHeld: 0, sessions: 7 },
+    };
+    const { host } = await mountWith(calm);
+    await act(async () => { (host.querySelector('button[aria-label^="Play your week"]') as HTMLButtonElement).click(); });
+    expect(host.textContent).toContain("exercise days");
+    expect(host.textContent).not.toContain("reps completed");
+  });
+
   it("gives the page one set of week numbers", () => {
     expect(weekNumbers(DATA)).toEqual({ checkIns: 7, inARow: true, painFirst: 6, painLast: 4 });
     expect(weekNumbers({ ...DATA, longestRun: 4 }).inARow).toBe(false);
