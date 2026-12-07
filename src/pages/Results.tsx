@@ -4,8 +4,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { CheckCircle, TrendingUp, Map, Video, ArrowRight, Shield, Zap, Infinity } from "lucide-react";
 import MemberStories from "@/components/MemberStories";
 import MemberStoriesPreview, { PREVIEW_TESTIMONIAL_IDS } from "@/components/MemberStoriesPreview";
-import { JourneyLoading, fetchJourneyVideo, type JourneyData, type JourneyStatus } from "@/components/results/JourneyVideo";
-import ProgressTop from "@/components/results/ProgressTop";
+import JourneyVideo, { JourneyLoading, fetchJourneyVideo, type JourneyStatus } from "@/components/results/JourneyVideo";
 import logo from "@/assets/logo.png";
 
 const GET_RESULTS_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/get-results-data";
@@ -47,25 +46,6 @@ const FALLBACK_INSIGHTS: InsightsData = {
     "Your next phase is ready.",
   ],
 };
-
-// --- One set of numbers (Progress-Page-Video-Build-Spec §4 Fix 1, 2026-12-06) ---
-// When the person's 3-part video is ready, every number on the page comes from the video's fields (their
-// first 7 check-ins, morning pain on check-in 1 and 7), not from the all-time counts and the signup pain
-// answer: the page used to say 7 in the video, 8 check-in days further down, and 8 → 5 vs 5 → 5 for pain.
-function withVideoNumbers(d: ResultsData, v: JourneyData): ResultsData {
-  return {
-    ...d,
-    currentWeek: 1,
-    daysLogged: v.checkIns,
-    startingPain: v.painFirst,
-    latestPain: v.painLast,
-    painDrop: v.painFirst != null && v.painLast != null ? v.painFirst - v.painLast : null,
-    currentStreak: v.checkIns,
-    trialSessionsCompleted: v.sessions,
-    totalReps: v.totalReps,
-    painTimeline: v.checkInDates.map((date, i) => ({ date, pain: v.painByDay[i] ?? null, capacity: null })),
-  };
-}
 
 // --- Foot-function (FAAM-ADL) before/after ---
 // Single source of truth for the improvement gate so the flat-hero copy swap and
@@ -199,11 +179,9 @@ function HeroSection({ data, insights, insightsLoading }: { data: ResultsData; i
 
 // ── Section 2: Progress Trend ─────────────────────────────────────────────────
 
-function ProgressTrendSection({ data, insights, insightsLoading, video }: { data: ResultsData; insights: InsightsData; insightsLoading: boolean; video?: JourneyData }) {
+function ProgressTrendSection({ data, insights, insightsLoading }: { data: ResultsData; insights: InsightsData; insightsLoading: boolean }) {
+  const hasPainDrop = data.painDrop !== null && data.painDrop > 0;
   const hasTimeline = data.painTimeline && data.painTimeline.length >= 2;
-  // Spec §4 Fix 3: with the video's numbers, when check-in 7 pain is not lower than check-in 1 the
-  // "right direction" headline and the AI trend line are replaced (they claimed relief that isn't there).
-  const notLower = !!video && !(video.painFirst != null && video.painLast != null && video.painLast < video.painFirst);
 
   if (!hasTimeline) return null;
 
@@ -235,7 +213,7 @@ function ProgressTrendSection({ data, insights, insightsLoading, video }: { data
 
         {/* Headline */}
         <h2 className="text-2xl font-bold text-slate-900 leading-tight mb-3">
-          {notLower ? "You've Built the Habit Recovery Starts With." : "You've Already Started Moving in the Right Direction."}
+          You've Already Started Moving in the Right Direction.
         </h2>
 
         <p className="text-slate-500 text-sm leading-relaxed mb-6">
@@ -269,9 +247,7 @@ function ProgressTrendSection({ data, insights, insightsLoading, video }: { data
             <TrendingUp size={14} className="text-green-600" />
           </div>
           <div>
-            {notLower
-              ? <p className="text-green-700 text-sm leading-relaxed">You built the consistency your recovery is built on.</p>
-              : insightsLoading
+            {insightsLoading
               ? <div className="space-y-2"><div className="bg-green-200 rounded animate-pulse h-4 w-48" /><div className="bg-green-100 rounded animate-pulse h-3 w-64" /></div>
               : <p className="text-green-700 text-sm leading-relaxed">{insights.trendInsight}</p>
             }
@@ -290,9 +266,7 @@ function ProgressTrendSection({ data, insights, insightsLoading, video }: { data
 
 // ── Section 3: What You Accomplished ─────────────────────────────────────────
 
-function AccomplishmentsSection({ data, insights, insightsLoading, video }: { data: ResultsData; insights: InsightsData; insightsLoading: boolean; video?: JourneyData }) {
-  // With the video's numbers: "every day" only when the 7 check-ins were 7 days in a row.
-  const loggedLine = video && !video.inARow ? "You logged your pain and symptoms at every check-in." : "You logged your pain and symptoms every day.";
+function AccomplishmentsSection({ data, insights, insightsLoading }: { data: ResultsData; insights: InsightsData; insightsLoading: boolean }) {
   return (
     <section className="py-10 px-6 bg-slate-50 border-t border-slate-100">
       <div className="max-w-lg mx-auto">
@@ -319,7 +293,7 @@ function AccomplishmentsSection({ data, insights, insightsLoading, video }: { da
         <div className="grid grid-cols-2 gap-3 mb-6">
           {[
             { icon: "📅", value: data.trialSessionsCompleted, label: "Recovery Sessions", sub: `You completed ${data.trialSessionsCompleted} guided recovery sessions.` },
-            { icon: "📊", value: data.daysLogged, label: "Symptom Check-ins", sub: loggedLine },
+            { icon: "📊", value: data.daysLogged, label: "Symptom Check-ins", sub: "You logged your pain and symptoms every day." },
             { icon: "💪", value: data.totalReps > 0 ? data.totalReps : "—", label: "Exercise Reps", sub: "You put in the reps and gave your foot what it needs." },
             { icon: "🔥", value: data.currentStreak, label: "Days Checked In", sub: "You kept showing up and checking in." },
           ].map((item, i) => (
@@ -348,7 +322,7 @@ function AccomplishmentsSection({ data, insights, insightsLoading, video }: { da
 
 // ── Section 4: Recovery Roadmap ───────────────────────────────────────────────
 
-function RoadmapSection({ data, hideWeek }: { data: ResultsData; hideWeek?: boolean }) {
+function RoadmapSection({ data }: { data: ResultsData }) {
   const { currentPhase, currentWeek } = data;
 
   // Build phase list — only include Calm Mode if user is currently in it
@@ -357,7 +331,6 @@ function RoadmapSection({ data, hideWeek }: { data: ResultsData; hideWeek?: bool
     phaseNum: number;
     label: string;
     name: string;
-    caption?: string;
     weeks?: string;
     bullets: string[];
     state: "completed" | "active" | "upcoming";
@@ -380,8 +353,7 @@ function RoadmapSection({ data, hideWeek }: { data: ResultsData; hideWeek?: bool
     key: "phase1",
     phaseNum: 1,
     label: "Phase 1",
-    name: "Reset",
-    caption: "Build your foundation",
+    name: "Build Foundation",
     weeks: "Weeks 1–4",
     bullets: ["Strength", "Stability", "Movement Quality"],
     state: currentPhase > 1 ? "completed" : currentPhase === 1 ? "active" : "upcoming",
@@ -392,8 +364,7 @@ function RoadmapSection({ data, hideWeek }: { data: ResultsData; hideWeek?: bool
     key: "phase2",
     phaseNum: 2,
     label: "Phase 2",
-    name: "Build",
-    caption: "Rebuild capacity",
+    name: "Restore Capacity",
     weeks: "Weeks 5–8",
     bullets: ["Load Tolerance", "Confidence", "Resilience"],
     state: currentPhase > 2 ? "completed" : currentPhase === 2 ? "active" : "upcoming",
@@ -404,8 +375,7 @@ function RoadmapSection({ data, hideWeek }: { data: ResultsData; hideWeek?: bool
     key: "phase3",
     phaseNum: 3,
     label: "Phase 3",
-    name: "Perform",
-    caption: "Return to activity",
+    name: "Return to Activity",
     weeks: "Weeks 9–12",
     bullets: ["Move More", "Do More", "Trust Your Foot Again"],
     state: currentPhase > 3 ? "completed" : currentPhase === 3 ? "active" : "upcoming",
@@ -473,9 +443,6 @@ function RoadmapSection({ data, hideWeek }: { data: ResultsData; hideWeek?: bool
                     : phase.state === "active" ? "text-slate-900"
                     : "text-slate-400"
                   }`}>{phase.name}</p>
-                  {phase.caption && (
-                    <p className={`text-xs mb-1 ${phase.state === "upcoming" ? "text-slate-400" : "text-slate-500"}`}>{phase.caption}</p>
-                  )}
                   {phase.weeks && phase.state !== "active" && (
                     <p className="text-slate-400 text-xs mb-2">{phase.weeks}</p>
                   )}
@@ -486,7 +453,7 @@ function RoadmapSection({ data, hideWeek }: { data: ResultsData; hideWeek?: bool
                   )}
                   {phase.state === "active" && (
                     <span className="inline-block bg-blue-600 text-white text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full mb-2">
-                      {hideWeek || !phase.weekLabel ? "You Are Here" : <>You Are Here — {phase.weekLabel}</>}
+                      You Are Here — {phase.weekLabel}
                     </span>
                   )}
                   <div className="flex flex-wrap gap-2">
@@ -522,9 +489,7 @@ function RoadmapSection({ data, hideWeek }: { data: ResultsData; hideWeek?: bool
 
 // ── Section 5: Personal Message from Dr. Jonathan ────────────────────────────
 
-// showVideo = false when the new 3-part video is at the top of the page (spec: it replaces this older
-// Stream message); the section's words stay.
-function DrJonathanSection({ showVideo = true }: { showVideo?: boolean }) {
+function DrJonathanSection() {
   const [posterVisible, setPosterVisible] = useState(true);
   return (
     <section className="py-10 px-6 bg-slate-50 border-t border-slate-100">
@@ -549,7 +514,6 @@ function DrJonathanSection({ showVideo = true }: { showVideo?: boolean }) {
           <p>You started building momentum.</p>
         </div>
 
-        {showVideo && <>
         <div className="rounded-2xl overflow-hidden shadow-lg mb-3" style={{ position: "relative", paddingTop: "56.25%" }}>
           <iframe
             src={`https://customer-hene8ngxxo3eajlj.cloudflarestream.com/7e581f9df0bbb0e4ee02287983d4f31b/iframe${!posterVisible ? "?autoplay=true" : ""}`}
@@ -581,7 +545,6 @@ function DrJonathanSection({ showVideo = true }: { showVideo?: boolean }) {
           )}
         </div>
         <p className="text-slate-400 text-xs text-center mb-6">A message from Dr. Jonathan</p>
-        </>}
 
         {/* Encouragement card */}
         <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-4 text-center">
@@ -973,44 +936,33 @@ export default function Results() {
         } else {
           setData(d);
           setLoading(false);
+          // Fire insights generation — non-fatal
+          fetch(INSIGHTS_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              daysLogged: d.daysLogged,
+              startingPain: d.startingPain,
+              latestPain: d.latestPain,
+              painDrop: d.painDrop,
+              trialSessionsCompleted: d.trialSessionsCompleted,
+              totalReps: d.totalReps,
+              currentStreak: d.currentStreak,
+              currentPhase: d.currentPhase,
+              currentWeek: d.currentWeek,
+              painTimeline: d.painTimeline,
+            }),
+          })
+            .then((r) => r.json())
+            .then((ins) => {
+              if (ins.heroSubhead) setInsights(ins);
+            })
+            .catch(() => {/* keep fallback */})
+            .finally(() => setInsightsLoading(false));
         }
       })
       .catch(() => { setNotFound(true); setLoading(false); });
   }, [validId, emailParam]);
-
-  // The 3-part video's fields, when it is ready: the one set of numbers for the whole page (spec §4 Fix 1).
-  const videoData = journey?.kind === "ready" ? journey.video.data : undefined;
-  const pageData = data && videoData ? withVideoNumbers(data, videoData) : data;
-
-  // Insights generation (non-fatal), once the video question is settled, so the AI copy is written from
-  // the same numbers as the rest of the page.
-  const insightsReady = !!pageData && journey !== undefined && journey.kind !== "building";
-  useEffect(() => {
-    if (!insightsReady || !pageData) return;
-    const d = pageData;
-    fetch(INSIGHTS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        daysLogged: d.daysLogged,
-        startingPain: d.startingPain,
-        latestPain: d.latestPain,
-        painDrop: d.painDrop,
-        trialSessionsCompleted: d.trialSessionsCompleted,
-        totalReps: d.totalReps,
-        currentStreak: d.currentStreak,
-        currentPhase: d.currentPhase,
-        currentWeek: d.currentWeek,
-        painTimeline: d.painTimeline,
-      }),
-    })
-      .then((r) => r.json())
-      .then((ins) => {
-        if (ins.heroSubhead) setInsights(ins);
-      })
-      .catch(() => {/* keep fallback */})
-      .finally(() => setInsightsLoading(false));
-  }, [insightsReady]); // eslint-disable-line react-hooks/exhaustive-deps -- once per page load
 
   if (loading || journey === undefined) {
     return (
@@ -1042,18 +994,15 @@ export default function Results() {
       <ResultsHeader />
 
       <main>
-        {/* Progress-page video (2026-12-06, spec approved by Matt): when this person's 3-part video is
-            ready, the new top (badge, headline, video, chips, "I'm Ready for More") replaces the blue
-            hero, and every number below comes from the video's fields. Everyone else: unchanged. */}
+        {/* Paywall journey video (2026-12-05): when this person's video is ready it IS the top of the
+            page and replaces the pain-stats hero (Charles: the hero repeated the video). */}
         {journey?.kind === "building" ? (
           <JourneyLoading startedAt={journey.startedAt} />
-        ) : journey?.kind === "ready" && validId && pageData ? (
-          <ProgressTop
+        ) : journey?.kind === "ready" && validId ? (
+          <JourneyVideo
             userId={validId}
             video={journey.video}
-            currentPhase={pageData.currentPhase}
-            checkoutHref={CHECKOUT_URL}
-            onCta={(where) => window.gtag?.("event", "checkout_click", { event_category: "conversion", event_label: where === "top" ? "results_ready_for_more" : "results_video_end_card" })}
+            onKeepGoing={() => document.getElementById("next-step")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           />
         ) : (
           <>
@@ -1062,20 +1011,10 @@ export default function Results() {
             {resultsMode === "nologs" && <NoLogsHeroSection />}
           </>
         )}
-        {videoData && pageData ? (
-          <>
-            <ProgressTrendSection data={pageData} insights={insights} insightsLoading={insightsLoading} video={videoData} />
-            <AccomplishmentsSection data={pageData} insights={insights} insightsLoading={insightsLoading} video={videoData} />
-            <RoadmapSection data={pageData} hideWeek />
-          </>
-        ) : (
-          <>
-            {resultsMode === "improved" && <ProgressTrendSection data={data} insights={insights} insightsLoading={insightsLoading} />}
-            {resultsMode === "improved" && <AccomplishmentsSection data={data} insights={insights} insightsLoading={insightsLoading} />}
-            {resultsMode === "improved" && <RoadmapSection data={data} />}
-          </>
-        )}
-        <DrJonathanSection showVideo={!videoData} />
+        {resultsMode === "improved" && <ProgressTrendSection data={data} insights={insights} insightsLoading={insightsLoading} />}
+        {resultsMode === "improved" && <AccomplishmentsSection data={data} insights={insights} insightsLoading={insightsLoading} />}
+        {resultsMode === "improved" && <RoadmapSection data={data} />}
+        <DrJonathanSection />
         <MemberReviewsSection />
         <div id="next-step"><NextStepSection /></div>
         <FinalCtaSection insights={insights} insightsLoading={insightsLoading} />
