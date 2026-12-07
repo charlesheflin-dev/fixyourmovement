@@ -1,33 +1,86 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, Play, RotateCcw } from "lucide-react";
 
-// Paywall journey video (app repo context/library/specs/SPEC-paywall-journey-video.md §9).
-// A personal "your first week" video drawn live from the person's own check-ins, narrated scene by
-// scene. Data + short-lived audio URLs come from the app's public journey-video function, fetched by
-// Results.tsx (fetchJourneyVideo) before the page renders: when a video is ready it REPLACES the
-// pain-stats hero at the top of the page (Charles 2026-12-05: the hero repeated the video); while it
-// is being built the same spot shows <JourneyLoading>; everyone without a video keeps the old hero.
-// Never autoplays (Charles 2026-12-05): a poster invites the person to press play; playback is
-// always with sound, subtitles on. One <audio> element is reused for every scene so the first tap
-// unlocks sound on iOS.
+// Results-page video (Charles 2026-12-06). The personal "your week" video is UNCHANGED: the app's
+// journey-video-build still writes each member's scenes from their own first-week check-ins and voices
+// them; the public journey-video function serves them with short-lived audio URLs. This player wraps it:
+//   1 · Intro       Dr. Jonathan on camera (Cloudflare Stream, the same for everyone)
+//       zoom in     his last frame pushes in while the first slide grows in
+//   2 · Your week   the member's scenes s1-s5 with their slides and subtitles (the shared closing line s6
+//                   is skipped: his outro closes instead)
+//       zoom out    the last slide shrinks away and he comes back in
+//   3 · What's next Dr. Jonathan on camera (Stream); freezes on his closing smile under the end card
+// The intro and outro play only around a week voiced in his cloned voice (voiceId). Weeks voiced in the
+// older narrator voice play alone, with s6, as before. ONE <video> element plays every part, so the first
+// play() inside the tap unlocks sound for the rest on iOS. Never autoplays; captions on, CC toggle.
+// Stream serves HLS (Safari / iOS / most Android play it natively); other browsers get the MP4 download,
+// which needs MP4 downloads enabled on both Stream videos. A part that cannot load is skipped.
 
 export const JOURNEY_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/journey-video";
+export const DJ_VOICE_ID = "WVtsss5JAmn2qko0w8bc"; // ElevenLabs clone of Dr. Jonathan (app journey-video-build VOICE_ID)
+
+const STREAM = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com";
+const INTRO = { id: "7155f23b1f5d250804908cba7e691247", seconds: 11.4, speechEnd: 11.2 };
+const OUTRO = { id: "d307bbf06897ede739a4e2b0de7fff30", seconds: 30.3, speechEnd: 28.8 };
+export const POSTER_URL = `${STREAM}/${OUTRO.id}/thumbnails/thumbnail.jpg?time=29.5s&height=1280`;
+const ZOOM_MS = 800;         // the zoom in after the intro, and the zoom out before the outro
+const ZOOM_SCALE = 1.15;     // how far Dr. Jonathan's frame pushes in
+const SCENE_GAP_MS = 600;    // between the "your week" slides (as before)
+const DEFAULT_SCENE_S = 6.5; // a slide whose clip length is unknown (as before)
+
+// What Dr. Jonathan says in the two clips. Caption timing is spread over his speaking time by length;
+// Stream has no caption track for these clips.
+const INTRO_LINES = [
+  "You showed up.",
+  "You put in the effort.",
+  "And you've started building the habit that recovery is built on.",
+  "You're exactly the kind of person I built the Foot Capacity System for.",
+  "Let's look at what you've done.",
+];
+const OUTRO_LINES = [
+  "Now you know where you're starting from.",
+  "And it's only the beginning.",
+  "The exercises you've been doing were built for where your foot is right now, not where we're taking it.",
+  "From here, your program grows with you.",
+  "New exercises as you get stronger.",
+  "And on a tough day, it adjusts.",
+  "The goal isn't just less pain.",
+  "It's a foot you can trust again.",
+  "Everything you've done so far is saved.",
+  "You've already shown you'll put in the work.",
+  "So, are you ready for what's next?",
+];
+
+interface Cue { start: number; end: number; text: string }
+export function timedCues(lines: string[], speechEnd: number): Cue[] {
+  const PAUSE = 10; // a sentence break counts as ~10 characters of time
+  const weights = lines.map((l) => l.length + PAUSE);
+  const total = weights.reduce((a, b) => a + b, 0);
+  let t = 0;
+  return lines.map((text, i) => {
+    const start = t;
+    t += (weights[i] / total) * speechEnd;
+    return { start, end: t, text };
+  });
+}
+const INTRO_CUES = timedCues(INTRO_LINES, INTRO.speechEnd);
+const OUTRO_CUES = timedCues(OUTRO_LINES, OUTRO.speechEnd);
 
 export interface JourneyScene { id: string; caption: string; voice: string; audioUrl: string | null }
 export interface JourneyData {
   daysNow: number;
-  painByDay: Array<number | null>;
+  painByDay: Array<number | null>; // the first 7 check-ins, index 0 = check-in 1
   longestRun: number;
   sessions: number;
   totalReps: number;
   minutesHeld: number;
-  startPain: number | null;
-  latestPain: number | null;
+  startPain: number | null;        // pain at the first check-in with a pain score
+  latestPain: number | null;       // pain at the last of those check-ins
   lowestPain: number | null;
 }
-interface JourneyResponse { status: string; scenes?: JourneyScene[]; data?: JourneyData }
-export interface JourneyVideoData { scenes: JourneyScene[]; data: JourneyData }
+interface JourneyResponse { status: string; voiceId?: string | null; scenes?: JourneyScene[]; data?: JourneyData; startedAt?: string }
+export interface JourneyVideoData { scenes: JourneyScene[]; data: JourneyData; voiceId?: string | null }
 
 // The video is built on demand the first time this page is opened after the 7th check-in (~25 s).
 // "building" → show <JourneyLoading> and poll; "none" (or any error) → the page keeps its normal hero.
@@ -40,8 +93,10 @@ export async function fetchJourneyVideo(userId: string): Promise<JourneyStatus> 
   try {
     const r = await fetch(`${JOURNEY_URL}?userId=${encodeURIComponent(userId)}`);
     if (!r.ok) return { kind: "none" };
-    const d: JourneyResponse & { startedAt?: string } = await r.json();
-    if (d?.status === "ready" && d.scenes?.length && d.data) return { kind: "ready", video: { scenes: d.scenes, data: d.data } };
+    const d: JourneyResponse = await r.json();
+    if (d?.status === "ready" && d.scenes?.length && d.data) {
+      return { kind: "ready", video: { scenes: d.scenes, data: d.data, voiceId: d.voiceId ?? null } };
+    }
     if (d?.status === "building") return { kind: "building", startedAt: d.startedAt ?? new Date().toISOString() };
     return { kind: "none" };
   } catch {
@@ -49,54 +104,107 @@ export async function fetchJourneyVideo(userId: string): Promise<JourneyStatus> 
   }
 }
 
-type Mode = "idle" | "sound" | "done";
-const MIN_SCENE_MS = 4500;      // a scene with no clip stays up long enough to read the subtitle
-const DEFAULT_SCENE_MS = 6500;  // when a clip's length is unknown
-const GAP_AFTER_CLIP_MS = 600;  // breath between scenes
+/** Dr. Jonathan's intro and outro play only around a week voiced in his own cloned voice. */
+export const hasDrJonathanParts = (video: JourneyVideoData) => video.voiceId === DJ_VOICE_ID;
 
-export default function JourneyVideo({ userId, video, onKeepGoing }: { userId: string; video: JourneyVideoData; onKeepGoing: () => void }) {
-  const [mode, setMode] = useState<Mode>("idle");
-  const [index, setIndex] = useState(0);
-  const [totalSec, setTotalSec] = useState<number | null>(null);
+/** The page's one set of week numbers, from the video's first-7-check-in facts. */
+export function weekNumbers(data: JourneyData) {
+  const checkIns = data.painByDay.length || Math.min(data.daysNow, 7);
+  return {
+    checkIns,
+    inARow: checkIns > 0 && data.longestRun >= checkIns,
+    painFirst: data.startPain,
+    painLast: data.latestPain,
+  };
+}
+
+// The three number chips under the video: holds (and reps) dropped when 0.
+export function weekChips(data: JourneyData): Array<{ n: number; label: string }> {
+  return [
+    { n: weekNumbers(data).checkIns, label: "check-ins" },
+    { n: data.totalReps, label: "reps" },
+    { n: data.minutesHeld, label: "min of holds" },
+  ].filter((x) => x.label === "check-ins" || x.n > 0);
+}
+
+// ── The player ───────────────────────────────────────────────────────────────────────────────
+
+type Mode = "idle" | "playing" | "paused" | "done";
+type Zoom = "in" | "out" | null;
+type Item =
+  | { part: 0 | 2; kind: "video"; streamId: string; seconds: number }
+  | { part: 1; kind: "audio"; scene: JourneyScene };
+
+function streamSrc(el: HTMLMediaElement, id: string): string {
+  return el.canPlayType("application/vnd.apple.mpegurl")
+    ? `${STREAM}/${id}/manifest/video.m3u8`
+    : `${STREAM}/${id}/downloads/default.mp4`;
+}
+
+const fmtLength = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+export default function JourneyVideo({
+  userId, video, checkoutHref, onCtaClick, readyTargetId,
+}: {
+  userId: string;
+  video: JourneyVideoData;
+  checkoutHref: string;
+  onCtaClick?: () => void;
+  readyTargetId?: string; // scrolled into view if the video ends while the player is off screen
+}) {
   const reduce = useReducedMotion();
-  const rootRef = useRef<HTMLElement>(null);
-  const playerRef = useRef<HTMLAudioElement | null>(null);
-  const durationsRef = useRef<Record<string, number>>({});
+  const withDJ = hasDrJonathanParts(video);
+  const [mode, setMode] = useState<Mode>("idle");
+  const [idx, setIdx] = useState(0);
+  const [t, setT] = useState(0);             // current item's playback time (s)
+  const [zoom, setZoom] = useState<Zoom>(null);
+  const [cc, setCc] = useState(true);
+  const [sceneSecs, setSceneSecs] = useState<Record<string, number>>({});
+  const rootRef = useRef<HTMLDivElement>(null);
+  const mediaRef = useRef<HTMLVideoElement>(null);
+  const timerRef = useRef<number | undefined>();
+  const pendingRef = useRef<number | null>(null); // next item to start, when paused during a gap or zoom
+  const modeRef = useRef<Mode>("idle");
   const playSentRef = useRef(false);
   const completeSentRef = useRef(false);
+  modeRef.current = mode;
 
-  // One reusable player + clip lengths (metadata only, nothing downloads in full until played).
+  // With Dr. Jonathan: intro, the week without the shared closing line (s6), outro. Without: the week as before.
+  const weekScenes = useMemo(() => (withDJ ? video.scenes.filter((s) => s.id !== "s6") : video.scenes), [video, withDJ]);
+  const items: Item[] = useMemo(() => {
+    const week = weekScenes.map((scene) => ({ part: 1 as const, kind: "audio" as const, scene }));
+    return withDJ
+      ? [{ part: 0, kind: "video", streamId: INTRO.id, seconds: INTRO.seconds }, ...week, { part: 2, kind: "video", streamId: OUTRO.id, seconds: OUTRO.seconds }]
+      : week;
+  }, [weekScenes, withDJ]);
+
+  // Clip lengths for the week (metadata only, nothing downloads in full until played).
   useEffect(() => {
-    if (!video) return;
-    playerRef.current = new Audio();
     const probes: HTMLAudioElement[] = [];
-    for (const s of video.scenes) {
+    for (const s of weekScenes) {
       if (!s.audioUrl) continue;
       const a = new Audio();
       a.preload = "metadata";
       a.addEventListener("loadedmetadata", () => {
-        if (Number.isFinite(a.duration)) durationsRef.current[s.id] = a.duration * 1000;
-        const known = Object.values(durationsRef.current);
-        if (known.length === probes.length) setTotalSec(Math.round(known.reduce((t, ms) => t + ms + GAP_AFTER_CLIP_MS, 0) / 1000));
+        if (Number.isFinite(a.duration)) setSceneSecs((prev) => ({ ...prev, [s.id]: a.duration }));
       });
       a.src = s.audioUrl;
       probes.push(a);
     }
-    return () => {
-      probes.forEach((a) => { a.src = ""; });
-      if (playerRef.current) { playerRef.current.pause(); playerRef.current.onended = null; }
-    };
-  }, [video]);
+    return () => { probes.forEach((a) => { a.src = ""; }); };
+  }, [weekScenes]);
+
+  const secsOf = useCallback((s: JourneyScene) => sceneSecs[s.id] ?? DEFAULT_SCENE_S, [sceneSecs]);
+  const weekSeconds = weekScenes.reduce((sum, s) => sum + secsOf(s), 0) + Math.max(0, weekScenes.length - 1) * SCENE_GAP_MS / 1000;
+  const allKnown = weekScenes.every((s) => !s.audioUrl || sceneSecs[s.id] != null);
+  const totalSeconds = weekSeconds + (withDJ ? INTRO.seconds + OUTRO.seconds + (2 * ZOOM_MS) / 1000 : 0);
 
   // Deep link from the wall / DM: /results/{id}#video
   useEffect(() => {
-    if (!video || window.location.hash !== "#video") return;
-    // Wait a beat: the page above (hero, fonts) is still settling when the video first renders.
-    const t = window.setTimeout(() => {
-      rootRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    }, 400);
-    return () => window.clearTimeout(t);
-  }, [video, reduce]);
+    if (window.location.hash !== "#video") return;
+    const tm = window.setTimeout(() => rootRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 400);
+    return () => window.clearTimeout(tm);
+  }, [reduce]);
 
   const sendEvent = useCallback((event: "play" | "complete") => {
     fetch(JOURNEY_URL, {
@@ -106,136 +214,315 @@ export default function JourneyVideo({ userId, video, onKeepGoing }: { userId: s
     }).catch(() => { /* counters are best-effort */ });
   }, [userId]);
 
-  const scenes = video.scenes;
-  const scene = scenes[index];
-
   const finish = useCallback(() => {
-    if (mode === "sound" && !completeSentRef.current) { completeSentRef.current = true; sendEvent("complete"); }
+    modeRef.current = "done";
     setMode("done");
-  }, [mode, sendEvent]);
-
-  const advance = useCallback(() => {
-    if (index + 1 < scenes.length) setIndex(index + 1);
-    else finish();
-  }, [index, scenes.length, finish]);
-
-  // Scene driver: follows each clip; a scene without a clip (or a blocked play) follows a timer.
-  useEffect(() => {
-    if (!scene || mode !== "sound") return;
-    let timer: number | undefined;
-    let stopped = false;
-    const go = () => { if (!stopped) { stopped = true; advance(); } };
-    const startTimer = () => {
-      const ms = Math.max(durationsRef.current[scene.id] ?? DEFAULT_SCENE_MS, MIN_SCENE_MS);
-      timer = window.setTimeout(go, ms + GAP_AFTER_CLIP_MS);
-    };
-    const player = playerRef.current;
-    if (player && scene.audioUrl) {
-      player.onended = () => { timer = window.setTimeout(go, GAP_AFTER_CLIP_MS); };
-      if (player.src !== scene.audioUrl) player.src = scene.audioUrl;
-      if (player.paused) player.play().catch(() => { player.onended = null; startTimer(); });
-    } else {
-      startTimer();
+    setZoom(null);
+    if (!completeSentRef.current) { completeSentRef.current = true; sendEvent("complete"); }
+    const r = rootRef.current?.getBoundingClientRect();
+    if (r && readyTargetId && (r.bottom < 0 || r.top > window.innerHeight)) {
+      document.getElementById(readyTargetId)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
     }
-    return () => {
-      stopped = true;
-      if (timer) window.clearTimeout(timer);
-      if (player) player.onended = null;
-    };
-  }, [scene, mode, advance]);
+  }, [sendEvent, readyTargetId, reduce]);
 
-  useEffect(() => {
-    if (mode !== "sound") playerRef.current?.pause();
-  }, [mode]);
+  // Driver. Kept in refs (refreshed every render) because "play item i" and "go to the next item"
+  // call each other, and the media event listeners must always see the current versions.
+  const idxRef = useRef(0);
+  const showItemRef = useRef<(i: number) => void>(() => {});
+  const startMediaRef = useRef<(i: number) => void>(() => {});
+  const goNextRef = useRef<(i: number) => void>(() => {});
 
-  // Called from the tap itself, so the first play() happens inside the user gesture (iOS).
-  const startSound = () => {
-    const player = playerRef.current;
-    const first = scenes[0];
-    if (player && first?.audioUrl) {
-      player.pause();
-      player.src = first.audioUrl;
-      player.currentTime = 0;
-      player.play().catch(() => { /* the driver falls back to a timer */ });
-    }
-    setIndex(0);
-    setMode("sound");
-    if (!playSentRef.current) { playSentRef.current = true; sendEvent("play"); }
+  showItemRef.current = (i: number) => {
+    idxRef.current = i;
+    setIdx(i);
+    setT(0);
   };
 
-  if (!scene) return null;
-  const { data } = video;
+  // Start item i's clip on the one media element.
+  startMediaRef.current = (i: number) => {
+    const el = mediaRef.current;
+    window.clearTimeout(timerRef.current);
+    pendingRef.current = null;
+    if (i >= items.length) { finish(); return; }
+    showItemRef.current(i);
+    setZoom(null);
+    const it = items[i];
+    const src = !el ? null : it.kind === "video" ? streamSrc(el, it.streamId) : it.scene.audioUrl;
+    if (!el || !src) {
+      // No clip: hold the slide for its subtitle, then move on.
+      timerRef.current = window.setTimeout(() => goNextRef.current(i), DEFAULT_SCENE_S * 1000);
+      return;
+    }
+    el.src = src;
+    el.play().catch(() => { /* a part that cannot load is skipped by the error listener */ });
+  };
+
+  // After a wait, start item `next` (or hold it there, if paused meanwhile).
+  const startAfter = (next: number, ms: number) => {
+    timerRef.current = window.setTimeout(() => {
+      if (modeRef.current === "paused") { pendingRef.current = next; return; }
+      startMediaRef.current(next);
+    }, ms);
+  };
+
+  // After item i ends: zoom in (intro → week), zoom out (week → outro), or the usual gap between slides.
+  goNextRef.current = (i: number) => {
+    window.clearTimeout(timerRef.current);
+    const next = i + 1;
+    if (next >= items.length) { finish(); return; }
+    const from = items[i].part, to = items[next].part;
+    if (from === 0 && to === 1) {
+      // Zoom in: his frame pushes in and the first slide grows in, then its narration starts.
+      showItemRef.current(next);
+      setZoom("in");
+      startAfter(next, reduce ? SCENE_GAP_MS : ZOOM_MS);
+    } else if (from === 1 && to !== 1) {
+      // Zoom out: the last slide shrinks away, then he comes back in.
+      setZoom("out");
+      startAfter(next, reduce ? SCENE_GAP_MS : ZOOM_MS);
+    } else {
+      startAfter(next, SCENE_GAP_MS);
+    }
+  };
+
+  // Media events (one element for every part).
+  useEffect(() => {
+    const el = mediaRef.current;
+    if (!el) return;
+    const onEnded = () => { if (modeRef.current === "playing" || modeRef.current === "paused") goNextRef.current(idxRef.current); };
+    const onError = () => { if (modeRef.current === "playing" && el.getAttribute("src")) goNextRef.current(idxRef.current); };
+    const onTime = () => setT(el.currentTime || 0);
+    el.addEventListener("ended", onEnded);
+    el.addEventListener("error", onError);
+    el.addEventListener("timeupdate", onTime);
+    return () => {
+      el.removeEventListener("ended", onEnded);
+      el.removeEventListener("error", onError);
+      el.removeEventListener("timeupdate", onTime);
+    };
+  }, []);
+
+  useEffect(() => () => { window.clearTimeout(timerRef.current); mediaRef.current?.pause(); }, []);
+
+  // Called from the tap itself, so the first play() is inside the user gesture (iOS).
+  const start = () => {
+    modeRef.current = "playing";
+    setMode("playing");
+    if (!playSentRef.current) { playSentRef.current = true; sendEvent("play"); }
+    startMediaRef.current(0);
+  };
+  const togglePause = () => {
+    const el = mediaRef.current;
+    if (mode === "playing") {
+      modeRef.current = "paused";
+      el?.pause();
+      setMode("paused");
+    } else if (mode === "paused") {
+      modeRef.current = "playing";
+      setMode("playing");
+      if (pendingRef.current != null) startMediaRef.current(pendingRef.current);
+      else el?.play().catch(() => {});
+    }
+  };
+
+  // Progress: with Dr. Jonathan three parts (widths by length); without, the week's slides.
+  const item = items[idx];
+  const weekIndex = items.slice(0, idx).filter((x) => x.part === 1).length;
+  const partFill = (part: 0 | 1 | 2): number => {
+    if (mode === "done") return 1;
+    if (mode === "idle" || !item) return 0;
+    if (item.part > part) return 1;
+    if (item.part < part) return 0;
+    if (zoom === "out") return 1;
+    if (item.kind === "video") return Math.min(1, t / item.seconds);
+    const before = weekScenes.slice(0, weekIndex).reduce((s, x) => s + secsOf(x) + SCENE_GAP_MS / 1000, 0);
+    return Math.min(1, (before + t) / Math.max(weekSeconds, 1));
+  };
+  const parts: Array<{ label: string; seconds: number; part: 0 | 1 | 2 }> = [
+    { label: "Intro", seconds: INTRO.seconds, part: 0 },
+    { label: "Your week", seconds: weekSeconds, part: 1 },
+    { label: "What's next", seconds: OUTRO.seconds, part: 2 },
+  ];
+
+  const active = mode === "playing" || mode === "paused";
+  const inWeek = active && item?.kind === "audio";
+  // His frame stays pushed in from the zoom in until the outro has started (then eases back out).
+  const pushedIn = withDJ && (inWeek || zoom === "out");
+
+  // Caption for this moment.
+  let caption = "";
+  if (active && item && zoom !== "out") {
+    if (item.kind === "audio") caption = item.scene.voice;
+    else caption = (item.part === 0 ? INTRO_CUES : OUTRO_CUES).find((c) => t >= c.start && t < c.end)?.text ?? "";
+  }
+  const light = inWeek || !withDJ; // slide colours behind the bar
 
   return (
-    <section id="video" ref={rootRef} className="relative bg-gradient-to-b from-blue-600 to-blue-800 pt-8 pb-20 px-6" aria-label="Your personal results overview">
-      <div className="max-w-[400px] mx-auto">
-        <div className="text-center mb-5">
-          <span className="inline-flex items-center gap-2 bg-green-500 text-white text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-full">
-            <Check size={14} /> Recovery Week Complete
-          </span>
-          <p className="text-blue-100 text-xs font-bold uppercase tracking-widest mt-4">Your Personal Results Overview</p>
-        </div>
+    <div ref={rootRef} id="video" className="w-full max-w-[400px] mx-auto scroll-mt-4">
+      <div className="relative aspect-[4/5] rounded-[20px] overflow-hidden shadow-xl shadow-blue-900/10 bg-slate-900">
+        <video
+          ref={mediaRef}
+          playsInline
+          preload="none"
+          className="absolute inset-0 w-full h-full object-cover"
+          style={{
+            objectPosition: "50% 22%",
+            transform: pushedIn && !reduce ? `scale(${ZOOM_SCALE})` : "scale(1)",
+            transition: reduce ? undefined : `transform ${ZOOM_MS}ms ease-in-out`,
+          }}
+          onClick={togglePause}
+        />
 
-        <div className="relative aspect-[9/16] rounded-3xl bg-white shadow-2xl ring-1 ring-white/30 overflow-hidden flex flex-col">
-          {/* Scene progress */}
-          <div className="flex gap-1 px-4 pt-4">
-            {scenes.map((s, i) => (
-              <div key={s.id} className="h-1 flex-1 rounded-full bg-slate-200 overflow-hidden">
-                <div className={`h-full bg-blue-600 transition-all duration-300 ${i < index || mode === "done" ? "w-full" : i === index && mode !== "idle" ? "w-1/2" : "w-0"}`} />
-              </div>
-            ))}
-          </div>
-
-          {/* Visual */}
-          <div className="flex-1 flex items-center justify-center px-5">
+        {/* 2 · Your week: the member's own slides, as before */}
+        {inWeek && item.kind === "audio" && (
+          <motion.div
+            className="absolute inset-0 bg-gradient-to-b from-blue-50 to-white flex flex-col px-5 pt-11 pb-[104px]"
+            initial={reduce ? false : { opacity: 0, scale: 0.85 }}
+            animate={zoom === "out" && !reduce ? { opacity: 0, scale: 0.85 } : { opacity: 1, scale: 1 }}
+            transition={{ duration: ZOOM_MS / 1000, ease: "easeInOut" }}
+            onClick={togglePause}
+          >
             <AnimatePresence mode="wait">
               <motion.div
-                key={`${scene.id}-${mode === "sound" ? "s" : "q"}`}
-                className="w-full"
-                initial={reduce ? false : { opacity: 0, y: 24 }}
+                key={item.scene.id}
+                className="flex-1 min-h-0"
+                initial={reduce || zoom === "in" ? false : { opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduce ? undefined : { opacity: 0, y: -16 }}
                 transition={{ duration: 0.45, ease: "easeOut" }}
               >
-                <SceneVisual id={scene.id} data={data} animate={!reduce && mode !== "idle"} />
+                <FitBox>
+                  <p className="text-slate-900 font-bold text-lg leading-snug mb-3">{item.scene.caption}</p>
+                  <SceneVisual id={item.scene.id} data={video.data} animate={!reduce} />
+                </FitBox>
               </motion.div>
             </AnimatePresence>
-          </div>
+          </motion.div>
+        )}
 
-          {/* Caption + subtitle */}
-          <div className="px-5 pb-5 min-h-[150px]">
-            <p className="text-slate-900 font-bold text-lg leading-snug">{scene.caption}</p>
-            <p className="text-slate-600 text-sm leading-relaxed mt-1">{scene.voice}</p>
-          </div>
-
-          {/* Controls */}
-          {mode === "idle" && <Poster data={data} totalSec={totalSec} pulse={!reduce} onPlay={startSound} />}
-          {mode === "done" && (
-            <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-white via-white to-white/0 pt-16 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={onKeepGoing}
-                className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg"
-              >
-                Keep going <ArrowRight size={18} />
-              </button>
-              <button type="button" onClick={startSound} className="flex items-center justify-center gap-1.5 text-slate-500 text-sm py-1">
-                <RotateCcw size={14} /> Watch again
-              </button>
+        {/* Progress + CC */}
+        <div className={`absolute top-0 inset-x-0 z-10 p-3 flex items-start gap-3 pointer-events-none ${light ? "" : "bg-gradient-to-b from-black/35 to-transparent"}`}>
+          {withDJ ? (
+            <div className="flex-1 flex gap-1.5">
+              {parts.map((p) => (
+                <div key={p.label} style={{ flexGrow: p.seconds, flexBasis: 0 }}>
+                  <div className={`h-1 rounded-full overflow-hidden ${light ? "bg-slate-200" : "bg-white/40"}`}>
+                    <div className={`h-full ${light ? "bg-blue-600" : "bg-white"}`} style={{ width: `${partFill(p.part) * 100}%` }} />
+                  </div>
+                  <p
+                    className={`text-[10px] font-semibold mt-1 whitespace-nowrap ${light ? "text-slate-500" : "text-white/90"}`}
+                    style={light ? undefined : { textShadow: "0 1px 2px rgba(0,0,0,.5)" }}
+                  >{p.label}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex-1 flex gap-1 pt-1">
+              {weekScenes.map((s, i) => (
+                <div key={s.id} className="h-1 flex-1 rounded-full bg-slate-200 overflow-hidden">
+                  <div className={`h-full bg-blue-600 ${i < weekIndex || mode === "done" ? "w-full" : i === weekIndex && active ? "w-1/2" : "w-0"}`} />
+                </div>
+              ))}
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => setCc((v) => !v)}
+            aria-pressed={cc}
+            aria-label={cc ? "Turn captions off" : "Turn captions on"}
+            className={`pointer-events-auto shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold border ${
+              cc ? (light ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-900 border-white")
+                 : (light ? "bg-white text-slate-600 border-slate-400" : "bg-black/30 text-white border-white/70")
+            }`}
+          >
+            CC
+          </button>
         </div>
 
-        <p className="text-blue-200 text-xs text-center mt-3">Narrated by Dr. Jonathan's AI assistant, from your own check-ins.</p>
-      </div>
+        {/* Captions */}
+        {cc && caption && (
+          <div className="absolute inset-x-0 bottom-0 z-10 p-3 pointer-events-none">
+            <p className="mx-auto w-fit max-w-full rounded-lg bg-black/70 px-3 py-2 text-center text-[15px] leading-snug text-white">{caption}</p>
+          </div>
+        )}
 
-      {/* Wave bottom edge (same as the hero it replaces) */}
-      <div className="absolute bottom-0 left-0 right-0 overflow-hidden leading-none">
-        <svg viewBox="0 0 1440 60" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" className="w-full h-12">
-          <path d="M0,30 C360,60 1080,0 1440,30 L1440,60 L0,60 Z" fill="white" />
-        </svg>
+        {/* Paused */}
+        {mode === "paused" && (
+          <button type="button" onClick={togglePause} aria-label="Resume" className="absolute inset-0 z-20 flex items-center justify-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl"><Play size={28} fill="currentColor" className="ml-1" /></span>
+          </button>
+        )}
+
+        {/* Cover (until they press play) */}
+        {mode === "idle" && (
+          <button
+            type="button"
+            onClick={start}
+            className="absolute inset-0 z-20 w-full h-full text-white"
+            aria-label="Play your week, a short video from Dr. Jonathan, with sound"
+          >
+            <img src={POSTER_URL} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: "50% 22%" }} />
+            <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+            <span className="absolute inset-x-0 top-[62%] flex flex-col items-center">
+              <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-blue-600 ring-8 ring-blue-500/25 shadow-xl">
+                {!reduce && <span className="absolute inset-0 rounded-full bg-blue-500/30 animate-ping" />}
+                <Play size={28} fill="currentColor" className="relative ml-1" />
+              </span>
+              <span className="mt-3 text-lg font-bold" style={{ textShadow: "0 1px 3px rgba(0,0,0,.5)" }}>Watch your week</span>
+              <span className="text-sm text-white/90" style={{ textShadow: "0 1px 3px rgba(0,0,0,.5)" }}>
+                {allKnown ? `About ${fmtLength(totalSeconds)} · ` : ""}Tap to play · sound on
+              </span>
+            </span>
+          </button>
+        )}
+
+        {/* End card: over his frozen closing smile (or the cover image, when he isn't in this video) */}
+        {mode === "done" && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center">
+            {!withDJ && <img src={POSTER_URL} alt="" className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: "50% 22%" }} />}
+            <span className="absolute inset-0 bg-black/55" />
+            <p className="relative text-white text-2xl font-extrabold leading-tight">Ready for what's next?</p>
+            <a
+              href={checkoutHref}
+              onClick={() => onCtaClick?.()}
+              className="relative mt-5 w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-lg py-4 rounded-xl shadow-lg shadow-blue-600/30"
+            >
+              I'm Ready for More <ArrowRight size={20} />
+            </a>
+            <button type="button" onClick={start} className="relative mt-4 flex items-center gap-1.5 text-white/90 text-sm font-semibold">
+              <RotateCcw size={14} /> Watch again
+            </button>
+          </div>
+        )}
       </div>
-    </section>
+    </div>
+  );
+}
+
+// The slides were drawn for a taller (9:16) frame: on a narrow phone the tallest ones are shrunk to fit
+// the 4:5 frame instead of being cut off. Centred in the space between the bar and the captions.
+function FitBox({ children }: { children: ReactNode }) {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const outer = outerRef.current, inner = innerRef.current;
+    if (!outer || !inner) return;
+    const fit = () => {
+      const room = outer.clientHeight, need = inner.offsetHeight;
+      setScale(room > 0 && need > room ? room / need : 1);
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(fit);
+    ro.observe(outer);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={outerRef} className="h-full flex items-center justify-center overflow-hidden">
+      <div ref={innerRef} className="w-full shrink-0" style={scale < 1 ? { transform: `scale(${scale})` } : undefined}>{children}</div>
+    </div>
   );
 }
 
@@ -248,8 +535,8 @@ export function JourneyLoading({ startedAt }: { startedAt: string }) {
   const started = Date.parse(startedAt) || Date.now();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(t);
+    const tm = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(tm);
   }, []);
   const elapsed = Math.max(0, now - started);
   // Eases toward 95% over the expected build time, then creeps; never claims 100% until it is ready.
@@ -275,75 +562,39 @@ export function JourneyLoading({ startedAt }: { startedAt: string }) {
       aria-modal="true"
       aria-label="Your personal results overview is being prepared"
       aria-busy="true"
-      className="fixed inset-0 z-[1000] overflow-hidden bg-gradient-to-b from-blue-600 to-blue-800 flex items-center justify-center px-6"
+      className="fixed inset-0 z-[1000] overflow-hidden bg-gradient-to-b from-blue-50 to-white flex items-center justify-center px-6"
     >
       <div className="w-full max-w-[400px]">
         <div className="text-center mb-5">
-          <span className="inline-flex items-center gap-2 bg-green-500 text-white text-xs font-bold uppercase tracking-widest px-4 py-2 rounded-full">
-            <Check size={14} /> Recovery Week Complete
-          </span>
-          <p className="text-blue-100 text-xs font-bold uppercase tracking-widest mt-4">Your Personal Results Overview</p>
+          <CompleteBadge />
         </div>
-        <div className="rounded-3xl bg-white shadow-2xl p-6">
+        <div className="rounded-3xl bg-white border border-slate-200 shadow-xl shadow-blue-900/10 p-6">
           <p className="text-xs font-bold uppercase tracking-widest text-blue-600">Made just for you</p>
           <p className="text-2xl font-bold text-slate-900 leading-tight mt-2">Building your personal 7-day report</p>
           <p className="text-slate-500 text-sm leading-relaxed mt-3">
-            Your check-ins, the work you put in, and your pain trend, turned into a short narrated overview. This takes about 30 seconds.
+            Your check-ins, the work you put in, and your pain trend, turned into a short video from Dr. Jonathan. This takes about 30 seconds.
           </p>
           <div className="mt-6 h-3 rounded-full bg-blue-50 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
             <div className="h-full rounded-full bg-blue-600 transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} />
           </div>
           <p className="text-sm font-semibold text-slate-700 mt-3" aria-live="polite">{step}…</p>
         </div>
-        <p className="text-blue-200 text-xs text-center mt-3">Stay on this page. Your report opens by itself when it's ready.</p>
+        <p className="text-slate-500 text-xs text-center mt-3">Stay on this page. Your report opens by itself when it's ready.</p>
       </div>
     </div>
   );
 }
 
-// ── Poster (shown until they press play) ─────────────────────────────────────────────────────
-
-function Poster({ data, totalSec, pulse, onPlay }: { data: JourneyData; totalSec: number | null; pulse: boolean; onPlay: () => void }) {
-  const stats = [
-    { n: data.daysNow, label: "check-in days" },
-    { n: data.totalReps, label: "reps done" },
-    { n: data.minutesHeld, label: "min of holds" },
-  ].filter((x) => x.n > 0);
-  const length = totalSec ? ` · ${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}` : "";
+export function CompleteBadge() {
   return (
-    <button
-      type="button"
-      onClick={onPlay}
-      className="absolute inset-0 w-full h-full text-left bg-white text-slate-900 flex flex-col p-6"
-      aria-label="Play your personal first-week results overview, with sound"
-    >
-      <span className="block text-xs font-bold uppercase tracking-widest text-blue-600">Made just for you</span>
-      <span className="block text-3xl font-bold leading-tight mt-2">Your first week,<br />in your own numbers</span>
-      <span className="block text-slate-500 text-sm leading-relaxed mt-3">
-        A short narrated walkthrough of your check-ins: where you started, the work you put in, and what comes next.
-      </span>
-      <span className="flex-1 flex items-center justify-center">
-        <span className="relative flex h-24 w-24 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl shadow-blue-600/30">
-          {pulse && <span className="absolute inset-0 rounded-full bg-blue-500/30 animate-ping" />}
-          <Play size={40} fill="currentColor" className="relative ml-1" />
-        </span>
-      </span>
-      {stats.length > 0 && (
-        <span className="grid gap-2 text-center" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
-          {stats.map((x) => (
-            <span key={x.label} className="block rounded-xl bg-blue-50 py-2">
-              <span className="block text-xl font-bold text-blue-700">{x.n.toLocaleString()}</span>
-              <span className="block text-[11px] text-slate-500">{x.label}</span>
-            </span>
-          ))}
-        </span>
-      )}
-      <span className="block text-center text-sm font-semibold text-slate-700 mt-4">Tap to play · sound on{length}</span>
-    </button>
+    <span className="inline-flex items-center gap-2 bg-white border border-blue-200 text-blue-700 text-[11px] font-bold uppercase tracking-widest pl-1.5 pr-3.5 py-1.5 rounded-full">
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-white"><Check size={12} strokeWidth={3} /></span>
+      7 check-ins complete
+    </span>
   );
 }
 
-// ── Scene visuals (app look-alikes: blue #2563EB, green #16A34A) ─────────────────────────────
+// ── Scene visuals (unchanged from the 5-scene video; app look-alikes: blue #2563EB, green #16A34A) ──
 
 function SceneVisual({ id, data, animate }: { id: string; data: JourneyData; animate: boolean }) {
   switch (id) {
@@ -407,7 +658,7 @@ function DayTiles({ data, days, animate, highlightLast }: { data: JourneyData; d
             >
               <p className="text-[10px] font-semibold">Day {i + 1}</p>
               {done ? <Check size={16} className="mx-auto my-0.5" /> : <div className="h-5" />}
-              <p className="text-[10px]">{done && pain != null ? `pain ${pain}` : " "}</p>
+              <p className="text-[10px]">{done && pain != null ? `pain ${pain}` : " "}</p>
             </motion.div>
           );
         })}
@@ -426,9 +677,9 @@ function CountUp({ to, animate }: { to: number; animate: boolean }) {
   useEffect(() => {
     if (!animate) { setN(to); return; }
     let raf = 0;
-    const start = performance.now();
-    const step = (t: number) => {
-      const p = Math.min(1, (t - start) / 1600);
+    const startAt = performance.now();
+    const step = (now: number) => {
+      const p = Math.min(1, (now - startAt) / 1600);
       setN(Math.round(to * (1 - Math.pow(1 - p, 3))));
       if (p < 1) raf = requestAnimationFrame(step);
     };
