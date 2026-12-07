@@ -119,7 +119,7 @@ describe("JourneyVideo", () => {
     const { host } = await mountWith(READY as JourneyVideoData);
     await act(async () => { (host.querySelector('button[aria-label^="Play your week"]') as HTMLButtonElement).click(); });
     const v = host.querySelector("video") as HTMLVideoElement;
-    expect(v.getAttribute("src")).toContain("7155f23b1f5d250804908cba7e691247");
+    expect(v.getAttribute("src")).toContain("190dfada7c6be21088a392133173fd94");
     expect(host.textContent).toContain("Intro");
     expect(host.textContent).toContain("Your week");
     expect(host.textContent).toContain("What's next");
@@ -135,14 +135,14 @@ describe("JourneyVideo", () => {
       await act(async () => { v.dispatchEvent(new Event("ended")); });
       // during the zoom: first slide is up, its clip has not started yet
       expect(host.textContent).toContain("Your first check-in");
-      expect(v.getAttribute("src")).toContain("7155f23b");
+      expect(v.getAttribute("src")).toContain("190dfada");
       await act(async () => { vi.advanceTimersByTime(800); });
       expect(v.getAttribute("src")).toBe("https://x.test/s1.mp3");
       await act(async () => { v.dispatchEvent(new Event("ended")); vi.advanceTimersByTime(600); });
       expect(v.getAttribute("src")).toBe("https://x.test/s4.mp3");
       // after s4: zoom out, then the outro (not s6)
       await act(async () => { v.dispatchEvent(new Event("ended")); vi.advanceTimersByTime(800); });
-      expect(v.getAttribute("src")).toContain("d307bbf06897ede739a4e2b0de7fff30");
+      expect(v.getAttribute("src")).toContain("0f4ee7d273d5752b8486836731f9cba7");
       await act(async () => { v.dispatchEvent(new Event("ended")); });
       expect(host.textContent).toContain("Keep going");
       expect(host.textContent).toContain("Watch again");

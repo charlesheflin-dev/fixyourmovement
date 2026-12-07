@@ -22,8 +22,9 @@ export const JOURNEY_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v
 export const DJ_VOICE_ID = "WVtsss5JAmn2qko0w8bc"; // ElevenLabs clone of Dr. Jonathan (app journey-video-build VOICE_ID)
 
 const STREAM = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com";
-const INTRO = { id: "7155f23b1f5d250804908cba7e691247", seconds: 11.4, speechEnd: 11.2 };
-const OUTRO = { id: "d307bbf06897ede739a4e2b0de7fff30", seconds: 30.3, speechEnd: 28.8 };
+// Louder re-uploads (Charles 2026-12-06): both at -21.5 LUFS, matching the narration.
+const INTRO = { id: "190dfada7c6be21088a392133173fd94", seconds: 11.4, speechEnd: 11.2 };
+const OUTRO = { id: "0f4ee7d273d5752b8486836731f9cba7", seconds: 30.3, speechEnd: 28.8 };
 export const POSTER_URL = `${STREAM}/${OUTRO.id}/thumbnails/thumbnail.jpg?time=29.5s&height=1280`;
 const ZOOM_MS = 800;         // the zoom in after the intro, and the zoom out before the outro
 const ZOOM_SCALE = 1.15;     // how far Dr. Jonathan's frame pushes in
