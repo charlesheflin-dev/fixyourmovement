@@ -1,8 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import JourneyVideo, { JOURNEY_URL, JourneyLoading, fetchJourneyVideo, timedCues, weekChips, type JourneyVideoData } from "./JourneyVideo";
-import ProgressTop from "./ProgressTop";
+import JourneyVideo, { JOURNEY_URL, JourneyLoading, fetchJourneyVideo, type JourneyVideoData } from "./JourneyVideo";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,16 +15,15 @@ function stubFetch(response: unknown) {
   return fetchMock;
 }
 
-async function mount(node: React.ReactNode) {
+async function mountWith(video: JourneyVideoData) {
   const fetchMock = stubFetch({ ok: true });
   // jsdom has no media playback
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
-  vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue("maybe");
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  await act(async () => { root!.render(node); });
+  await act(async () => { root!.render(<JourneyVideo userId={USER} video={video} onKeepGoing={() => {}} />); });
   await act(async () => { await Promise.resolve(); });
   return { host, fetchMock };
 }
@@ -38,22 +36,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const DATA = {
-  checkIns: 7, calendarDays: 9, inARow: false, totalReps: 300, minutesHeld: 35,
-  painFirst: 6, painLast: 4, painResult: "down2" as const, painByDay: [6, 5, 5, 4, 4, 4, 4],
-  checkInDates: ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-05", "2026-11-06", "2026-11-08", "2026-11-09"],
-  longestRun: 3, sessions: 7,
-};
-const READY = {
+const READY: JourneyVideoData & { status: string } = {
   status: "ready",
-  format: 2,
   scenes: [
-    { id: "checkins", caption: "7 of 7 check-ins", voice: "You completed all seven check-ins over 9 days, and you kept coming back every time.", audioUrl: null },
-    { id: "handoff", caption: "Your first seven check-ins", voice: "That's your first seven check-ins, in your own numbers.", audioUrl: null },
+    { id: "s1", caption: "Your first check-in", voice: "On day 1, your pain was at a 6.", audioUrl: null },
+    { id: "s4", caption: "Pain from 6 to 4", voice: "By day 6 it was a 4.", audioUrl: null },
   ],
-  data: DATA,
+  data: { daysNow: 6, painByDay: [6, 5, 5, 4, 4, 4], longestRun: 6, sessions: 6, totalReps: 300, minutesHeld: 30, startPain: 6, latestPain: 4, lowestPain: 4 },
 };
-const VIDEO: JourneyVideoData = { scenes: READY.scenes, data: DATA };
 
 describe("JourneyVideo", () => {
   it("asks the journey-video function for this person only", async () => {
@@ -62,7 +52,7 @@ describe("JourneyVideo", () => {
     expect(fetchMock).toHaveBeenCalledWith(`${JOURNEY_URL}?userId=${USER}`);
   });
 
-  it("maps the function's answer to ready / building / none (errors and the old format = none)", async () => {
+  it("maps the function's answer to ready / building / none (errors = none, so the page keeps its hero)", async () => {
     stubFetch({ status: "none" });
     expect((await fetchJourneyVideo(USER)).kind).toBe("none");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
@@ -71,76 +61,50 @@ describe("JourneyVideo", () => {
     expect(await fetchJourneyVideo(USER)).toEqual({ kind: "building", startedAt: "2026-12-05T18:00:00Z" });
     stubFetch(READY);
     expect((await fetchJourneyVideo(USER)).kind).toBe("ready");
-    stubFetch({ ...READY, format: undefined });
-    expect((await fetchJourneyVideo(USER)).kind).toBe("none");
   });
 
-  it("shows a progress bar while the video is being built, covering the page", async () => {
-    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  it("shows a progress bar while the video is being built", async () => {
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
     await act(async () => { root!.render(<JourneyLoading startedAt={new Date().toISOString()} />); });
     expect(host.textContent).toContain("Building your personal 7-day report");
     expect(host.querySelector('[role="progressbar"]')).not.toBeNull();
+  });
+
+  it("covers the page and blocks scrolling while building, then gives the page back", async () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<JourneyLoading startedAt={new Date().toISOString()} />); });
     const overlay = host.querySelector('[role="dialog"][aria-modal="true"]') as HTMLElement;
+    expect(overlay).not.toBeNull();
     expect(overlay.className).toContain("fixed");
+    expect(overlay.className).toContain("inset-0");
     expect(document.body.style.overflow).toBe("hidden");
     await act(async () => { root!.unmount(); });
     root = null;
     expect(document.body.style.overflow).toBe("");
   });
 
-  it("shows Dr. Jonathan's cover, the 3-part bar and captions toggle, and never plays until tapped", async () => {
-    const { host } = await mount(<JourneyVideo userId={USER} video={VIDEO} checkoutHref="/checkout" />);
-    expect(host.textContent).toContain("Watch your week");
-    expect(host.textContent).toContain("sound on");
-    expect(host.textContent).toContain("Intro");
-    expect(host.textContent).toContain("Your week");
-    expect(host.textContent).toContain("What's next");
-    expect(host.querySelector('img[src*="d307bbf06897ede739a4e2b0de7fff30/thumbnails"]')).not.toBeNull();
+  it("shows the first scene with its subtitle and a play button when ready", async () => {
+    const { host } = await mountWith(READY as JourneyVideoData);
+    expect(host.querySelector("#video")).not.toBeNull();
+    expect(host.textContent).toContain("Your first check-in");
+    expect(host.textContent).toContain("On day 1, your pain was at a 6.");
+    expect(host.textContent).toContain("Tap to play");
+    expect(host.textContent).toContain("in your own numbers");
+    expect(host.textContent).toContain("300"); // their reps on the poster
+    expect(host.textContent).not.toMatch(/\$|price|checkout/i);
+  });
+
+  it("never plays until the person presses play", async () => {
+    const { host } = await mountWith(READY as JourneyVideoData);
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
-    const btn = host.querySelector('button[aria-label^="Play your week"]') as HTMLButtonElement;
+    const btn = host.querySelector('button[aria-label^="Play your personal"]') as HTMLButtonElement;
+    expect(btn).not.toBeNull();
     await act(async () => { btn.click(); });
-    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
-    const video = host.querySelector("video")!;
-    expect(video.getAttribute("src")).toContain("7155f23b1f5d250804908cba7e691247"); // the intro first
-    expect(host.textContent).toContain("You showed up."); // captions on by default
-    expect(host.querySelector('button[aria-label^="Play your week"]')).toBeNull();
-  });
-
-  it("times Dr. Jonathan's captions across his speaking time, in order", () => {
-    const cues = timedCues(["One.", "Two two.", "Three three three."], 10);
-    expect(cues[0].start).toBe(0);
-    expect(cues[2].end).toBeCloseTo(10);
-    expect(cues[1].start).toBeCloseTo(cues[0].end);
-  });
-
-  it("drops the holds chip when there are no holds", () => {
-    expect(weekChips(DATA).map((c) => c.label)).toEqual(["check-ins", "reps", "min of holds"]);
-    expect(weekChips({ ...DATA, minutesHeld: 0 }).map((c) => c.label)).toEqual(["check-ins", "reps"]);
-  });
-});
-
-describe("ProgressTop", () => {
-  it("shows the badge, headline, AI label, chips and the button to /checkout", async () => {
-    const { host } = await mount(<ProgressTop userId={USER} video={VIDEO} currentPhase={1} checkoutHref="/checkout" onCta={() => {}} />);
-    const text = host.textContent ?? "";
-    expect(text).toContain("7 check-ins complete");
-    expect(text).toContain("Your first seven check-ins, in your own numbers");
-    expect(text).toContain("narrated by an AI version of Dr. Jonathan's voice");
-    expect(text).toContain("I'm Ready for More");
-    expect(host.querySelector('a[href="/checkout"]')).not.toBeNull();
-    expect(text).toContain("Reset");
-    const here = host.querySelector('[aria-current="step"]')!;
-    expect(here.textContent).toContain("Reset");
-    expect(text).not.toContain("Calm");
-  });
-
-  it("puts a Calm step first and tags it for Calm Mode members", async () => {
-    const { host } = await mount(<ProgressTop userId={USER} video={VIDEO} currentPhase={-1} checkoutHref="/checkout" onCta={() => {}} />);
-    const here = host.querySelector('[aria-current="step"]')!;
-    expect(here.textContent).toContain("Calm");
-    expect(host.querySelectorAll("ol li").length).toBe(4);
+    expect(host.querySelector('button[aria-label^="Play your personal"]')).toBeNull();
   });
 });
