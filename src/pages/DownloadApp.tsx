@@ -5,6 +5,8 @@ import MemberStoriesPreview, { PREVIEW_TESTIMONIAL_IDS } from "@/components/Memb
 import { installUrlWithTracking } from "@/lib/installTracking";
 import { variantFor, withExperimentMeta } from "@/experiments/exp";
 import { DL_HERO_EXPERIMENT, downloadHero } from "@/experiments/heroCopy";
+import { videoThumb } from "@/experiments/videoThumb";
+import AppVideoOverlay, { isDesktopLayout } from "@/components/AppVideoOverlay";
 import { PRICING_FAQ_A, PRICING_FAQ_Q, PricingFaqLink, usePricingModal } from "@/components/pricing/PricingFaq";
 
 // ─── Constants ──────────────────────────────────────────────────────────────────
@@ -30,6 +32,32 @@ function scrollToBottomForm() {
   el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
 }
 
+// Header "Free Recovery Plan" button → first opt-in form (2026-12-09).
+const TOP_FORM_ID = "free-recovery-plan"; // same id cold-start uses for its top form
+
+// Scroll only: never focus the email field from code, or its onFocus would log
+// email_field_viewed for visitors who never touched it.
+function scrollToTopForm() {
+  const el = document.getElementById(TOP_FORM_ID);
+  if (el) {
+    let reduce = false;
+    try {
+      reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {
+      reduce = false;
+    }
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+  // GA4 diagnostic only, the same event cold-start's header sends. Never blocks.
+  try {
+    const gtag = (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag;
+    if (typeof gtag === "function") {
+      gtag("event", "lp_anchor_click", { event_category: "navigation", event_label: "header_free_plan" });
+    }
+  } catch {
+    // Non-fatal
+  }
+}
 
 // ─── Pill ───────────────────────────────────────────────────────────────────────
 function Pill({ children }: { children: React.ReactNode }) {
@@ -223,7 +251,23 @@ export default function DownloadApp() {
   const emailFocusLogged = useRef(false);
 
   // A/B hero (spec §3 B2 W6): control unless the edge assigned this page's experiment.
+  // dl-hero-01 closed 2026-12-09 (tie, champion kept): variantFor() is null, so everyone gets control.
   const hero = downloadHero(variantFor(DL_HERO_EXPERIMENT));
+
+  // App walkthrough video (Matt's spec 2026-12-08). No thumbnail test on this page: always
+  // Thumbnail A (the `control` entry), which becomes cold-start's winner once cs-video-01 is decided.
+  const thumb = videoThumb(null);
+  const [videoOpen, setVideoOpen] = useState(false);
+  const videoPlayLogged = useRef(false);
+  // Opens the overlay; logs video_play once per page view.
+  const openVideo = (trigger: "thumbnail" | "link" | "poster") => {
+    setVideoOpen(true);
+    if (videoPlayLogged.current) return;
+    videoPlayLogged.current = true;
+    logFunnelEvent("video_play", {
+      meta: { video: "app-walkthrough", layout: isDesktopLayout() ? "desktop" : "mobile", trigger },
+    });
+  };
 
   useEffect(() => {
     if (landingLogged.current) return;
@@ -337,35 +381,73 @@ export default function DownloadApp() {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col" style={{ fontFamily: "Inter, sans-serif" }}>
 
-        {/* Header */}
-        <header className="w-full bg-white border-b border-slate-200 py-3 px-6">
-          <div className="max-w-3xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <img src={logo} alt="The Foot Capacity System" className="h-10 w-auto" />
-              <div>
-                <p className="font-bold text-slate-900 text-base leading-tight">The Foot Capacity System</p>
-                <p className="text-slate-400 text-xs">Dr. Jonathan Schutza, PT, DPT</p>
-              </div>
+        {/* Header — matches /lp/cold-start (2026-12-09) */}
+        <header className="w-full bg-white border-b border-slate-200 py-2 md:py-3 px-4 md:px-5">
+          <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img src={logo} alt="The Foot Capacity System" className="h-8 md:h-9 w-auto" />
+              <p className="font-bold text-slate-900 text-sm sm:text-base leading-tight">Foot Capacity System</p>
             </div>
-            <div className="flex items-center gap-2 bg-blue-600 text-white text-xs font-bold px-4 py-2 rounded-full shrink-0">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              FREE RECOVERY PLAN
-            </div>
+            <button
+              type="button"
+              onClick={scrollToTopForm}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-[13px] font-bold px-3.5 py-2 min-h-[40px] rounded-full shrink-0 whitespace-nowrap transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            >
+              Free Recovery Plan
+            </button>
           </div>
         </header>
 
         <main className="flex-1 w-full max-w-3xl mx-auto px-6 py-10">
 
-          {/* Headline — white card */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-8 py-8 mb-4">
-            <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 leading-tight mb-4">
+          {/* Headline — white card, with the app walkthrough video (2026-12-09) */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-6 md:px-8 md:py-8 mb-4">
+            <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 leading-tight mb-4 text-center md:text-left">
               {hero.headline}
             </h1>
-            <p className="text-slate-600 text-lg leading-relaxed">
-              {hero.subhead}
-            </p>
+
+            {/* Phone: thumbnail beside the copy. Desktop: the paragraph alone, as before. */}
+            <div className="flex items-center gap-3.5 md:block">
+              <button
+                type="button"
+                onClick={() => openVideo("thumbnail")}
+                aria-label="Play the 75-second app walkthrough"
+                className="md:hidden relative shrink-0 w-[110px] h-[196px] max-[360px]:w-[104px] max-[360px]:h-[185px] rounded-[14px] overflow-hidden bg-slate-900 shadow-[0_6px_16px_rgba(15,23,42,.25)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500"
+              >
+                <img src={thumb.mobile} alt="" width={110} height={196} className="absolute inset-0 w-full h-full object-cover" />
+                <span aria-hidden="true" className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 w-[42px] h-[42px] rounded-full bg-white/95 shadow flex items-center justify-center">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="#2563EB"><path d="M8 5v14l11-7z" /></svg>
+                </span>
+                <span aria-hidden="true" className="absolute right-1.5 bottom-1.5 bg-black/70 text-white text-[11px] font-semibold px-1.5 py-0.5 rounded">1:15</span>
+              </button>
+
+              <div className="min-w-0">
+                <p className="text-slate-600 text-[16px] leading-[1.5] md:text-lg md:leading-relaxed">
+                  {hero.subhead}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openVideo("link")}
+                  className="md:hidden mt-2 text-[14px] font-bold text-blue-600 py-1 text-left"
+                >
+                  ▶ See the app in 75 sec
+                </button>
+              </div>
+            </div>
+
+            {/* Desktop: large thumbnail under the copy. It never plays in the card; a click opens the overlay. */}
+            <button
+              type="button"
+              onClick={() => openVideo("poster")}
+              aria-label="Play the 75-second app walkthrough"
+              className="hidden md:block relative w-full mt-6 aspect-video rounded-2xl overflow-hidden shadow-lg bg-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500"
+            >
+              <img src={thumb.desktop} alt="" width={1280} height={720} className="absolute inset-0 w-full h-full object-cover" />
+              <span aria-hidden="true" className="absolute right-4 bottom-4 w-14 h-14 rounded-full bg-white/95 shadow-lg flex items-center justify-center">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="#2563EB"><path d="M8 5v14l11-7z" /></svg>
+              </span>
+              <span aria-hidden="true" className="absolute left-4 bottom-4 bg-black/70 text-white text-xs font-semibold px-2 py-1 rounded">1:15</span>
+            </button>
           </div>
 
           {/* App showcase card — phones + features + 3-step */}
@@ -433,8 +515,8 @@ export default function DownloadApp() {
             </div>
           </div>
 
-          {/* Form card */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-8 py-8 mb-4">
+          {/* Form card — the header "Free Recovery Plan" button scrolls here */}
+          <div id={TOP_FORM_ID} className="bg-white rounded-2xl border border-slate-200 shadow-sm px-8 py-8 mb-4 scroll-mt-6">
             <h2 className="text-3xl font-extrabold text-slate-900 text-center mb-2">
               Get Your Free Recovery Plan
             </h2>
@@ -820,6 +902,7 @@ export default function DownloadApp() {
           </p>
         </div>
         {pricing.modal}
+        <AppVideoOverlay open={videoOpen} onClose={() => setVideoOpen(false)} thumb={thumb} />
       </div>
     );
   }
