@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 import { Info } from "lucide-react";
-import { BenefitChecklist, CardDivider, IconPlanHeader, PlanDisclosure } from "@/components/checkout/OfferPieces";
+import {
+  BenefitChecklist,
+  BookCompanionPanel,
+  CardDivider,
+  IconPlanHeader,
+  PlanDisclosure,
+  TitledChecklist,
+} from "@/components/checkout/OfferPieces";
 
 // Prices section of /foot-capacity-system (info box, lifetime line, 4 price cards, messaging footnote,
 // HSA/FSA box). Extracted 2026-11-19 so the /lp/download + /lp/cold-start FAQ "How much does it cost"
@@ -17,6 +24,19 @@ function Panel({ children }: { children: ReactNode }) {
 
 const YOURS = "Yours to come back to, anytime your feet need it.";
 
+// $97 + $497 only (FCS_Member_Edition_Implementation_v1.0, Charles 2026-12-09). Library keeps the
+// "Foot Resilience Library" name used on the /checkout $497 screen; "when it becomes available" marks it future.
+const PREMIUM_EXTRAS = [
+  {
+    title: "Exclusive Recovery Companion",
+    body: "Member Edition ebook, 10 written appointments, 15 companion videos and the bonus Return to Barefoot series.",
+  },
+  {
+    title: "Foot Resilience Library",
+    body: "Continue building strength, mobility, and confidence beyond your initial recovery with an expanding collection of guided video resources. Included when it becomes available.",
+  },
+];
+
 const PLANS = [
   {
     title: "Recovery Plan",
@@ -24,6 +44,8 @@ const PLANS = [
     price: "$47",
     period: "per month",
     lead: null,
+    close: null,
+    extras: null,
     lines: ["Billed monthly. Cancel anytime, right inside the app.", "Does not include direct messaging with Dr. Jonathan."],
   },
   {
@@ -37,6 +59,8 @@ const PLANS = [
       "Lifetime access requires all 6 monthly payments.",
       "Includes 6 months of direct messaging with Dr. Jonathan.",
     ],
+    close: null,
+    extras: PREMIUM_EXTRAS,
   },
   {
     title: "Lifetime",
@@ -45,10 +69,12 @@ const PLANS = [
     period: "one time",
     lead: YOURS,
     lines: ["One payment. No recurring fees.", "Includes the AI Coach, not direct messaging with Dr. Jonathan."],
+    close: null,
+    extras: null,
   },
   {
     title: "Premium Lifetime",
-    support: "Lifetime access, plus 6 months with Dr. Jonathan.",
+    support: "Immediate lifetime ownership, plus exclusive member benefits.",
     price: "$497",
     period: "one time",
     lead: YOURS,
@@ -57,8 +83,20 @@ const PLANS = [
       "6 months of direct messaging with Dr. Jonathan.",
       "The AI Coach and your saved recovery history.",
     ],
+    close: "Save $85 compared to the 6-payment Ownership Plan.",
+    extras: PREMIUM_EXTRAS,
   },
 ];
+
+// The existing bold "lead" row, unchanged markup; also used for the $497 savings line.
+function BoldRow({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <div className={`${className} grid grid-cols-[22px_minmax(0,1fr)] gap-x-3 items-start`}>
+      <span className="mt-px w-[22px] h-[22px] rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">✓</span>
+      <span className="text-slate-900 text-[15px] font-bold leading-snug">{children}</span>
+    </div>
+  );
+}
 
 export default function PricingSection() {
   return (
@@ -87,18 +125,32 @@ export default function PricingSection() {
         <Panel key={plan.title}>
           <IconPlanHeader title={plan.title} support={plan.support} price={plan.price} period={plan.period} />
           <CardDivider />
-          {plan.lead && (
-            <div className="mb-2.5 grid grid-cols-[22px_minmax(0,1fr)] gap-x-3 items-start">
-              <span className="mt-px w-[22px] h-[22px] rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center" aria-hidden="true">✓</span>
-              <span className="text-slate-900 text-[15px] font-bold leading-snug">{plan.lead}</span>
-            </div>
-          )}
+          {plan.lead && <BoldRow className="mb-2.5">{plan.lead}</BoldRow>}
           <BenefitChecklist items={plan.lines} />
+          {plan.close && <BoldRow className="mt-2.5">{plan.close}</BoldRow>}
+          {plan.extras && (
+            <>
+              <CardDivider />
+              <TitledChecklist items={plan.extras} />
+            </>
+          )}
         </Panel>
       ))}
       <PlanDisclosure>
         Direct messaging with Dr. Jonathan is available for the first 6 months and is limited to program-related guidance.
       </PlanDisclosure>
+      <PlanDisclosure>
+        Lifetime access under the Ownership Plan requires all six monthly payments. If you cancel before completing ownership, in-app access to FCS and its exclusive member resources, including the Member Edition ebook, ends when your paid access expires.
+      </PlanDisclosure>
+      <PlanDisclosure>
+        The Foot Resilience Library is included with qualifying memberships when it becomes available.
+      </PlanDisclosure>
+
+      {/* 4d. Member Edition book bonus: once, below the cards, above HSA/FSA. No link or button. */}
+      <BookCompanionPanel
+        plans="Included with the $97 Ownership and $497 Premium Lifetime plans."
+        closing="Included at no extra cost with qualifying memberships."
+      />
 
       {/* 5. HSA/FSA */}
       <section className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-center">

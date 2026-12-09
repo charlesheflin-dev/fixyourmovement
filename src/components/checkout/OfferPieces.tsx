@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Calendar, Check, Lock, MessageCircle, Mic } from "lucide-react";
 import logo from "@/assets/logo.png";
+import bookCover from "@/assets/member-edition-cover.webp";
 
 // Presentational building blocks for the /checkout wizard offer steps.
 // Built for Step 1 ($47) to the approved mockup; Steps 2/3 can adopt them in a later pass.
@@ -438,6 +439,71 @@ export function GuaranteeCard() {
       <p className="mt-3 text-center text-slate-600 text-sm leading-relaxed">
         Try the Foot Capacity System for 30 days. If it's not the right fit, simply email us within 30 days and we'll refund your investment. No complicated forms. No hoops to jump through.
       </p>
+    </section>
+  );
+}
+
+// ── Member Edition book bonus ($97 + $497 only; FCS_Member_Edition_Implementation_v1.0, 2026-12-09). ──
+
+// Same check icon + grid as BenefitChecklist, with a bold title and a line of detail per row.
+export function TitledChecklist({ items }: { items: { title: string; body: string }[] }) {
+  return (
+    <ul className="space-y-3">
+      {items.map(({ title, body }) => (
+        <li key={title} className="grid grid-cols-[22px_minmax(0,1fr)] gap-x-3 items-start">
+          <span className="mt-px w-[22px] h-[22px] rounded-full bg-blue-600 flex items-center justify-center" aria-hidden="true">
+            <Check className="w-3.5 h-3.5 text-white" strokeWidth={3.25} />
+          </span>
+          <span className="text-[15px] leading-snug">
+            <span className="block text-slate-900 font-bold">{title}</span>
+            <span className="block text-slate-700">{body}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export const BOOK_COVER_ALT =
+  "Plantar Fasciitis: You Haven't Failed, Exclusive Member Edition by Dr. Jonathan Schutza, PT, DPT.";
+
+export const BOOK_BULLETS = [
+  "10 written appointments answering your biggest recovery questions",
+  "15 companion videos with Dr. Jonathan, including 12 guided exercise demonstrations",
+  "Know what to do on painful mornings and during flare-ups",
+  "Learn when and how to progress",
+  "Bonus Return to Barefoot video series",
+];
+
+// Pale-blue inset (same shell as InsetPanel): the approved cover, uncropped at its 2:3 ratio,
+// beside the title on every width. No link, button or download: the book is read in the app.
+// `plans` is the public page's "Included with..." line; `closing` differs per surface.
+export function BookCompanionPanel({ plans, closing }: { plans?: string; closing: string }) {
+  return (
+    <section className="rounded-2xl bg-blue-50 px-5 py-5 max-[359px]:px-4">
+      <SectionEyebrow>EXCLUSIVE MEMBER BONUS</SectionEyebrow>
+      <h3 className="text-slate-900 text-xl font-bold leading-[1.2] mb-4">Your Personal Recovery Companion</h3>
+      <div className="grid grid-cols-[96px_minmax(0,1fr)] sm:grid-cols-[120px_minmax(0,1fr)] gap-x-4 items-start">
+        <img
+          src={bookCover}
+          alt={BOOK_COVER_ALT}
+          width={1024}
+          height={1536}
+          loading="lazy"
+          className="w-full h-auto rounded-md shadow-md"
+        />
+        <div className="min-w-0">
+          <p className="text-slate-900 text-[17px] font-bold leading-snug">Plantar Fasciitis: You Haven't Failed</p>
+          <p className="mt-1 text-slate-500 text-sm leading-snug">Member Edition by Dr. Jonathan Schutza</p>
+          {plans && <p className="mt-2 text-slate-900 text-[15px] font-bold leading-snug">{plans}</p>}
+        </div>
+      </div>
+      <p className="mt-4 mb-4 text-slate-700 text-[15px] leading-normal">
+        Understand why your foot hurts, what to expect during recovery, and how to move forward with greater confidence.
+      </p>
+      <BenefitChecklist items={BOOK_BULLETS} />
+      <p className="mt-4 text-slate-700 text-[15px] leading-normal">Read, watch, and revisit anytime, directly inside FCS.</p>
+      <p className="mt-1.5 text-blue-600 text-[15px] font-bold leading-snug">{closing}</p>
     </section>
   );
 }
