@@ -22,6 +22,26 @@ describe("PricingSection", () => {
   });
 });
 
+describe("Member Edition book bonus (2026-12-09)", () => {
+  const count = (s: string) => html.split(s).length - 1;
+  it("only the $97 and $497 cards carry the book and library rows", () => {
+    expect(count("Exclusive Recovery Companion")).toBe(2);
+    expect(count(">Foot Resilience Library<")).toBe(2);
+    const p297 = html.slice(html.indexOf(">Lifetime<"), html.indexOf(">Premium Lifetime<"));
+    expect(p297).not.toContain("Recovery Companion");
+    const p47 = html.slice(html.indexOf(">Recovery Plan<"), html.indexOf(">Ownership Plan<"));
+    expect(p47).not.toContain("Recovery Companion");
+  });
+  it("shows the book panel once, with the approved cover alt and no link", () => {
+    expect(count("EXCLUSIVE MEMBER BONUS")).toBe(1);
+    expect(html).toContain("Exclusive Member Edition by Dr. Jonathan Schutza, PT, DPT.");
+    expect(html.indexOf("EXCLUSIVE MEMBER BONUS")).toBeLessThan(html.indexOf("HSA/FSA funds may be eligible"));
+  });
+  it("$497 card states the $85 saving", () => {
+    expect(html).toContain("Save $85 compared to the 6-payment Ownership Plan.");
+  });
+});
+
 describe("pricing FAQ on the landing pages", () => {
   it("answer quotes prices that exist in the price cards", () => {
     expect(PRICING_FAQ_A).toContain("$47");

@@ -13,7 +13,7 @@ const html = renderToStaticMarkup(
 
 describe("/foot-capacity-system explainer", () => {
   it.each(["$47", "$97", "$582", "$297", "$497", "About 15 minutes a day", "7 check-ins", "30-day",
-           "Try It First.", "No credit card. No password. No countdown clock.", "TRY EVERYTHING FREE",
+           "Try It First.", "No credit card. No password. No countdown clock.", "EXPERIENCE YOUR RECOVERY PROGRAM FREE",
            "Three phases, at your own pace.", "30-DAY MONEY-BACK GUARANTEE", "Now See the Program.",
            "Nothing to buy today. Just your first step.", "How HSA/FSA reimbursement works"])(
     "contains %s", (s) => { expect(html).toContain(s); });

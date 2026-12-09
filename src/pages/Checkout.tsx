@@ -217,7 +217,7 @@ export default function Checkout() {
           <FunnelHero
             eyebrow="BEFORE YOU CONTINUE, ONE MORE OPTION..."
             title={<TwoLines first="Six Payments." second="Then It's Yours to Keep." />}
-            body="Add 6 months of personal communication with Dr. Jonathan and secure lifetime access to your FCS Recovery Program for just $50 more per month."
+            body="Secure lifetime access to your FCS Recovery Program, enjoy 6 months of personal communication with Dr. Jonathan, and unlock his exclusive Recovery Companion, all for just $50 more per month."
           />
           <Ownership97Offer
             ctaLabel="Choose My $97 Ownership Plan"

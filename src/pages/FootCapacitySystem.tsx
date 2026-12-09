@@ -153,10 +153,10 @@ export default function FootCapacitySystem() {
           </div>
         </section>
 
-        {/* 3. Try everything free */}
+        {/* 3. Free recovery program (Member Edition spec 2026-12-09: premium resources are not part of the trial) */}
         <Panel>
-          <SectionEyebrow>TRY EVERYTHING FREE</SectionEyebrow>
-          <p className="text-slate-900 text-[15px] font-bold leading-snug mb-3">Your 7 free check-ins unlock the full system.</p>
+          <SectionEyebrow>EXPERIENCE YOUR RECOVERY PROGRAM FREE</SectionEyebrow>
+          <p className="text-slate-900 text-[15px] font-bold leading-snug mb-3">Your 7 free check-ins give you access to the core recovery program.</p>
           <BenefitChecklist items={TRY_FREE} />
           <p className="mt-4 text-slate-600 text-[15px] italic leading-snug">Every plan includes all of the above.</p>
         </Panel>

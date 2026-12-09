@@ -20,7 +20,16 @@ import {
   PriceComparison,
   FeaturePanel,
   InsetNote,
+  BookCompanionPanel,
+  TitledChecklist,
 } from "@/components/checkout/OfferPieces";
+
+// Resilience Library line, shared by the $97 and $497 offers. The existing name "Foot Resilience
+// Library" (the $497 early-adopter panel and $697 note) is kept so the two screens agree; the spec's
+// "Future" is said by "when it becomes available" (Charles 2026-12-09: $97 includes it too).
+const LIBRARY_TITLE = "Foot Resilience Library";
+const LIBRARY_BODY =
+  "Continue building strength, mobility, and confidence beyond your initial recovery with an expanding collection of guided video resources. Included when it becomes available.";
 
 // Shared $97 Ownership and $497 Premium Lifetime offer compositions, used by both
 // /checkout (Checkout.tsx) and /upgrade (Upgrade.tsx) so the approved copy lives in ONE
@@ -66,6 +75,11 @@ export function Ownership97Offer({
           ]}
         />
         <CardDivider />
+        <BookCompanionPanel closing="Included at no extra cost." />
+        <div className="mt-5">
+          <TitledChecklist items={[{ title: LIBRARY_TITLE, body: LIBRARY_BODY }]} />
+        </div>
+        <CardDivider />
         <SectionEyebrow>YOUR OWNERSHIP BENEFITS</SectionEyebrow>
         <BenefitChecklist
           items={[
@@ -73,6 +87,8 @@ export function Ownership97Offer({
             "Pain-responsive exercises whenever you need them",
             "The AI Coach stays with you",
             "Future FCS program updates included",
+            "Continued access to your exclusive Recovery Companion",
+            "Access to the Foot Resilience Library when available",
           ]}
         />
         <PaymentSummary
@@ -87,7 +103,10 @@ export function Ownership97Offer({
       <HsaFsaStrip />
       <GuaranteeCard />
       <PlanDisclosure>
-        Direct communication with Dr. Jonathan is available for the first 6 months and is limited to program-related guidance. Lifetime digital access begins after completing all 6 payments.
+        Direct communication with Dr. Jonathan is available for the first 6 months and is limited to program-related guidance.
+      </PlanDisclosure>
+      <PlanDisclosure>
+        Lifetime access requires all six monthly payments. If you cancel before completing ownership, in-app access to FCS and its exclusive member resources, including the Member Edition ebook, ends when your paid access expires.
       </PlanDisclosure>
     </>
   );
@@ -95,14 +114,14 @@ export function Ownership97Offer({
 
 // $497 Premium Lifetime offer: hero + card + the trailing HSA/FSA strip, guarantee and
 // disclosure. Renders inside the caller's FunnelShell, after the caller's own Back button.
-// onChoose = the $497 CTA; onDecline = the "keep my $97/month ownership plan" link.
+// onChoose = the $497 CTA; onDecline = the "keep my $97 Ownership Plan" link.
 export function Premium497Offer({ onChoose, onDecline }: { onChoose: () => void; onDecline: () => void }) {
   return (
     <>
       <FunnelHero
         eyebrow="BEFORE YOU FINALIZE YOUR PLAN"
         title={<TwoLines first="You've Chosen Lifetime." second="Now Make It Even Better." />}
-        body="You've already committed to your long-term recovery. Now you can enjoy the same 6 months of personal communication with Dr. Jonathan, save $85, and become part of what's next for FCS."
+        body="Everything you've chosen is included. Make one payment today, save $85, eliminate future monthly payments, and secure immediate lifetime ownership of your FCS Recovery Program."
       />
       <OfferCardFrame ribbon="SAVE $85 ON YOUR OWNERSHIP PLAN">
         <IconPlanHeader
@@ -119,12 +138,18 @@ export function Premium497Offer({ onChoose, onDecline }: { onChoose: () => void;
             savings="You Save $85"
           />
         </div>
-        <SectionEyebrow>EVERYTHING YOU CHOSE IS INCLUDED</SectionEyebrow>
-        <BenefitChecklist
+        <SectionEyebrow>EVERYTHING YOU'VE CHOSEN IS INCLUDED</SectionEyebrow>
+        {/* Spec copy; "and future updates" and "your saved recovery history" kept from the old list. */}
+        <TitledChecklist
           items={[
-            "Lifetime FCS program access and future updates",
-            "6 months of direct communication with Dr. Jonathan",
-            "The AI Coach and your saved recovery history",
+            { title: "Lifetime FCS Access", body: "Your adaptive recovery program and future updates, without ongoing monthly fees." },
+            { title: "6 Months of Personal Communication", body: "Two-way communication and personal voice replies from Dr. Jonathan." },
+            {
+              title: "Exclusive Recovery Companion",
+              body: "Dr. Jonathan's Member Edition ebook, 10 written appointments, 15 companion videos, and the bonus Return to Barefoot series.",
+            },
+            { title: LIBRARY_TITLE, body: LIBRARY_BODY },
+            { title: "Your AI Coach", body: "Continued guidance inside FCS, with your saved recovery history." },
           ]}
         />
         <CardDivider />
@@ -151,12 +176,12 @@ export function Premium497Offer({ onChoose, onDecline }: { onChoose: () => void;
             "Direct communication with Dr. Jonathan lasts 6 months.",
           ]}
         />
-        <DeclineLink label="No thanks, I'll keep my $97/month ownership plan." onClick={onDecline} />
+        <DeclineLink label="No thanks, I'll keep my $97 Ownership Plan." onClick={onDecline} />
       </OfferCardFrame>
       <HsaFsaStrip />
       <GuaranteeCard />
       <PlanDisclosure>
-        Includes the full FCS program, the AI Coach, and 6 months of direct personal communication with Dr. Jonathan.
+        Direct communication with Dr. Jonathan is available for the first 6 months and is limited to program-related guidance. Lifetime access to FCS and its exclusive digital member resources continues beyond that period. The Foot Resilience Library is included when available.
       </PlanDisclosure>
     </>
   );
