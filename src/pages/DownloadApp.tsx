@@ -6,7 +6,7 @@ import { installUrlWithTracking } from "@/lib/installTracking";
 import { variantFor, withExperimentMeta } from "@/experiments/exp";
 import { DL_HERO_EXPERIMENT, downloadHero } from "@/experiments/heroCopy";
 import { videoThumb } from "@/experiments/videoThumb";
-import AppVideoOverlay, { isDesktopLayout } from "@/components/AppVideoOverlay";
+import AppVideoOverlay, { VideoPlayBadge, isDesktopLayout } from "@/components/AppVideoOverlay";
 import { PRICING_FAQ_A, PRICING_FAQ_Q, PricingFaqLink, usePricingModal } from "@/components/pricing/PricingFaq";
 
 // ─── Constants ──────────────────────────────────────────────────────────────────
@@ -415,9 +415,7 @@ export default function DownloadApp() {
                 className="md:hidden relative shrink-0 w-[110px] h-[196px] max-[360px]:w-[104px] max-[360px]:h-[185px] rounded-[14px] overflow-hidden bg-slate-900 shadow-[0_6px_16px_rgba(15,23,42,.25)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500"
               >
                 <img src={thumb.mobile} alt="" width={110} height={196} className="absolute inset-0 w-full h-full object-cover" />
-                <span aria-hidden="true" className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 w-[42px] h-[42px] rounded-full bg-white/95 shadow flex items-center justify-center">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="#2563EB"><path d="M8 5v14l11-7z" /></svg>
-                </span>
+                <VideoPlayBadge className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 w-[42px] h-[42px]" icon={16} />
                 <span aria-hidden="true" className="absolute right-1.5 bottom-1.5 bg-black/70 text-white text-[11px] font-semibold px-1.5 py-0.5 rounded">1:15</span>
               </button>
 
@@ -443,9 +441,7 @@ export default function DownloadApp() {
               className="hidden md:block relative w-full mt-6 aspect-video rounded-2xl overflow-hidden shadow-lg bg-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500"
             >
               <img src={thumb.desktop} alt="" width={1280} height={720} className="absolute inset-0 w-full h-full object-cover" />
-              <span aria-hidden="true" className="absolute right-4 bottom-4 w-14 h-14 rounded-full bg-white/95 shadow-lg flex items-center justify-center">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="#2563EB"><path d="M8 5v14l11-7z" /></svg>
-              </span>
+              <VideoPlayBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16" icon={26} />
               <span aria-hidden="true" className="absolute left-4 bottom-4 bg-black/70 text-white text-xs font-semibold px-2 py-1 rounded">1:15</span>
             </button>
           </div>

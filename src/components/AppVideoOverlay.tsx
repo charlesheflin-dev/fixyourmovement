@@ -24,6 +24,20 @@ export function isDesktopLayout(): boolean {
   }
 }
 
+// Play button drawn over every walkthrough thumbnail (Charles 2026-12-09): a white circle with a
+// ring that pulses outward so the thumbnail reads as a video to tap. The pulse is hidden when the
+// visitor has reduced motion set. `className` positions and sizes it; `icon` is the triangle size.
+export function VideoPlayBadge({ className, icon }: { className: string; icon: number }) {
+  return (
+    <span aria-hidden="true" className={className}>
+      <span className="absolute inset-0 rounded-full bg-white/80 animate-ping [animation-duration:1.5s] motion-reduce:hidden" />
+      <span className="relative w-full h-full rounded-full bg-white/95 shadow-lg flex items-center justify-center">
+        <svg width={icon} height={icon} viewBox="0 0 24 24" fill="#2563EB"><path d="M8 5v14l11-7z" /></svg>
+      </span>
+    </span>
+  );
+}
+
 type Props = {
   open: boolean;
   onClose: () => void;
