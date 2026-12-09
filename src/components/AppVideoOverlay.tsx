@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import type { VideoThumb } from "@/experiments/videoThumb";
 
 // ─── App walkthrough video: full-screen overlay ──────────────────────────────────
 // Spec: SPEC-cold-start-app-video.md §3/§4 (Matt 2026-12-08, built 2026-12-09). Shared by
@@ -11,7 +10,10 @@ import type { VideoThumb } from "@/experiments/videoThumb";
 //   Instagram/Facebook in-app back button close the video instead of leaving the page.
 //   A backdrop tap does NOT close it (accidental closes are too easy).
 // - z-[60]: above cold-start's sticky phone bar (z-40) and Ask the Coach (z-50).
-// - Never use the video's own first frame as the poster: second 0 is a blank dark-blue screen.
+// - No `poster` on the player (Charles 2026-12-09): with one, the thumbnail the visitor just tapped
+//   flashed up again for a second inside the overlay before playback. Without it the video starts
+//   straight away. If a browser blocks autoplay with sound, the player shows its own play button
+//   over the video's first frame (a plain dark-blue screen) and one more tap plays it.
 const STREAM = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com";
 const VIDEO_MOBILE_ID = "be4ac8dcfd205d38900c7a6929404230"; // vertical, 1080×1920, 74.7 s
 const VIDEO_DESKTOP_ID = "278004c4248b8aba7263763c1632d326"; // horizontal, 1920×1080, 74.7 s
@@ -41,10 +43,9 @@ export function VideoPlayBadge({ className, icon }: { className: string; icon: n
 type Props = {
   open: boolean;
   onClose: () => void;
-  thumb: VideoThumb;
 };
 
-export default function AppVideoOverlay({ open, onClose, thumb }: Props) {
+export default function AppVideoOverlay({ open, onClose }: Props) {
   const [desktop, setDesktop] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -108,7 +109,6 @@ export default function AppVideoOverlay({ open, onClose, thumb }: Props) {
   if (!open) return null;
 
   const streamId = desktop ? VIDEO_DESKTOP_ID : VIDEO_MOBILE_ID;
-  const poster = desktop ? thumb.desktop : thumb.mobile;
   const boxStyle: React.CSSProperties = desktop
     ? { width: "min(92vw, 960px, calc((100dvh - 120px) * 16 / 9))", aspectRatio: "16 / 9" }
     : { width: "min(calc(100vw - 24px), calc((100dvh - 88px) * 9 / 16))", aspectRatio: "9 / 16" };
@@ -134,7 +134,7 @@ export default function AppVideoOverlay({ open, onClose, thumb }: Props) {
 
       <div className="relative rounded-xl overflow-hidden bg-black shadow-2xl" style={boxStyle}>
         <iframe
-          src={`${STREAM}/${streamId}/iframe?autoplay=true&poster=${encodeURIComponent(poster)}`}
+          src={`${STREAM}/${streamId}/iframe?autoplay=true`}
           title="See the Foot Capacity System app in 75 seconds"
           className="absolute inset-0 w-full h-full border-0"
           allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"

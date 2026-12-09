@@ -898,7 +898,7 @@ export default function DownloadApp() {
           </p>
         </div>
         {pricing.modal}
-        <AppVideoOverlay open={videoOpen} onClose={() => setVideoOpen(false)} thumb={thumb} />
+        <AppVideoOverlay open={videoOpen} onClose={() => setVideoOpen(false)} />
       </div>
     );
   }

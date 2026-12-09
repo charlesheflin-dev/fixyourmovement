@@ -1235,7 +1235,7 @@ export default function ColdStart() {
         </p>
       </footer>
       {pricing.modal}
-      <AppVideoOverlay open={videoOpen} onClose={() => setVideoOpen(false)} thumb={thumb} />
+      <AppVideoOverlay open={videoOpen} onClose={() => setVideoOpen(false)} />
     </div>
   );
 }
