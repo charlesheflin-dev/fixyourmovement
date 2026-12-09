@@ -6,6 +6,8 @@ import { TESTIMONIALS as MEMBER_STORIES } from "@/data/testimonials";
 import { installUrlWithTracking } from "@/lib/installTracking";
 import { variantFor, withExperimentMeta } from "@/experiments/exp";
 import { CS_HERO_EXPERIMENT, coldStartHero } from "@/experiments/heroCopy";
+import { CS_VIDEO_EXPERIMENT, videoThumb } from "@/experiments/videoThumb";
+import AppVideoOverlay, { VideoPlayBadge, isDesktopLayout } from "@/components/AppVideoOverlay";
 import { PRICING_FAQ_A, PRICING_FAQ_Q, PricingFaqLink, usePricingModal } from "@/components/pricing/PricingFaq";
 
 // ─── Constants ──────────────────────────────────────────────────────────────────
@@ -320,7 +322,22 @@ export default function ColdStart() {
   const touchStartX = useRef(0);
 
   // A/B hero (spec §3 B2 W6): control unless the edge assigned this page's experiment.
+  // cs-hero-01 closed 2026-12-09 (tie, champion kept): variantFor() is null, so everyone gets control.
   const hero = coldStartHero(variantFor(CS_HERO_EXPERIMENT));
+
+  // App walkthrough video (Matt's spec 2026-12-08). Thumbnail by cs-video-01 arm: control = A, b = B.
+  const thumb = videoThumb(variantFor(CS_VIDEO_EXPERIMENT));
+  const [videoOpen, setVideoOpen] = useState(false);
+  const videoPlayLogged = useRef(false);
+  // Opens the overlay; logs video_play once per page view (exp/v merge in via logFunnelEvent).
+  const openVideo = (trigger: "thumbnail" | "link" | "poster") => {
+    setVideoOpen(true);
+    if (videoPlayLogged.current) return;
+    videoPlayLogged.current = true;
+    logFunnelEvent("video_play", {
+      meta: { video: "app-walkthrough", layout: isDesktopLayout() ? "desktop" : "mobile", trigger },
+    });
+  };
 
   useEffect(() => {
     if (landingLogged.current) return;
@@ -552,7 +569,7 @@ export default function ColdStart() {
 
         {compact ? (
           <>
-            <p className="text-[13px] md:text-[15px] leading-[1.45] text-slate-500 mt-1.5 md:mt-3">
+            <p className="text-[13px] md:text-[15px] leading-[1.45] text-slate-500 mt-1.5 md:mt-3 text-center md:text-left">
               <span className="md:hidden">No credit card. Nothing to install.</span>
               <span className="hidden md:inline">No credit card. Start online. Nothing to install.</span>
             </p>
@@ -699,12 +716,34 @@ export default function ColdStart() {
           <div className="max-w-[1120px] mx-auto md:grid md:grid-cols-[1.1fr_0.9fr] md:gap-12 md:items-start">
             <div className="min-w-0">
               <p className={`${T.eyebrow} mb-3 hidden md:block`}>Plantar Fasciitis Recovery at Home</p>
-              <h1 className={`${T.h1} text-slate-900`}>
+              <h1 className={`${T.h1} text-slate-900 text-center md:text-left`}>
                 {hero.headline}
               </h1>
-              <p className="text-[16px] leading-[1.45] md:text-[18px] md:leading-[1.55] text-slate-700 mt-2 md:mt-5">
-                {hero.subhead}
-              </p>
+              {/* Phone: walkthrough thumbnail beside the subhead. Desktop: the paragraph alone, as before. */}
+              <div className="mt-3 flex items-center gap-3.5 md:block md:mt-5">
+                <button
+                  type="button"
+                  onClick={() => openVideo("thumbnail")}
+                  aria-label="Play the 75-second app walkthrough"
+                  className="md:hidden relative shrink-0 w-[118px] h-[210px] max-[360px]:w-[104px] max-[360px]:h-[185px] rounded-[14px] overflow-hidden bg-slate-900 shadow-[0_6px_16px_rgba(15,23,42,.25)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500"
+                >
+                  <img src={thumb.mobile} alt="" width={118} height={210} className="absolute inset-0 w-full h-full object-cover" />
+                  <VideoPlayBadge className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 w-[42px] h-[42px]" icon={16} />
+                  <span aria-hidden="true" className="absolute right-1.5 bottom-1.5 bg-black/70 text-white text-[11px] font-semibold px-1.5 py-0.5 rounded">1:15</span>
+                </button>
+                <div className="min-w-0">
+                  <p className="text-[15px] leading-[1.45] md:text-[18px] md:leading-[1.55] text-slate-700">
+                    {hero.subhead}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => openVideo("link")}
+                    className="md:hidden mt-2 text-[14px] font-bold text-blue-600 py-1 text-left"
+                  >
+                    ▶ See the app in 75 sec
+                  </button>
+                </div>
+              </div>
 
               <div className="mt-3 md:mt-6">
                 {optInForm("form_top", { compact: true })}
@@ -764,8 +803,32 @@ export default function ColdStart() {
                 </p>
               </figure>
 
-              {/* Dr. Jonathan portrait + 195K Instagram badge (bottom edge, centered, clear of his face) */}
-              <div className="order-2 md:order-1">
+              {/* Desktop: walkthrough thumbnail where the portrait was, Dr. Jonathan as a chip under it.
+                  It never plays in the card; a click opens the overlay. */}
+              <div className="hidden md:block md:order-1">
+                <button
+                  type="button"
+                  onClick={() => openVideo("poster")}
+                  aria-label="Play the 75-second app walkthrough"
+                  className="relative block w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500"
+                >
+                  <img src={thumb.desktop} alt="" width={1280} height={720} className="absolute inset-0 w-full h-full object-cover" />
+                  <VideoPlayBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16" icon={26} />
+                  <span aria-hidden="true" className="absolute left-4 bottom-4 bg-black/70 text-white text-xs font-semibold px-2 py-1 rounded">1:15</span>
+                </button>
+                <div className="mt-3 flex items-center gap-3">
+                  <img src={DJ_HEADSHOT_SRC} alt="" width={44} height={44} className="w-11 h-11 rounded-full object-cover object-top shrink-0" />
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 text-[15px] leading-tight">Dr. Jonathan Schutza, PT, DPT</p>
+                    <p className="text-[13.5px] text-slate-500 leading-snug">Physical therapist behind FCS</p>
+                  </div>
+                  <span className="ml-auto shrink-0 whitespace-nowrap text-[12.5px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 rounded-full px-3 py-1">195K on Instagram</span>
+                </div>
+              </div>
+
+              {/* Dr. Jonathan portrait + 195K Instagram badge (bottom edge, centered, clear of his face).
+                  Phone only since 2026-12-09; desktop shows the walkthrough thumbnail above instead. */}
+              <div className="order-2 md:hidden">
                 <div className="relative w-full max-w-[360px] md:max-w-none mx-auto">
                   <img
                     src={DJ_HEADSHOT_SRC}
@@ -1172,6 +1235,7 @@ export default function ColdStart() {
         </p>
       </footer>
       {pricing.modal}
+      <AppVideoOverlay open={videoOpen} onClose={() => setVideoOpen(false)} />
     </div>
   );
 }

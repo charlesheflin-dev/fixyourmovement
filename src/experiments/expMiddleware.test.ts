@@ -47,13 +47,10 @@ function makeContext(path: string, headers: Record<string, string> = {}, method 
   return { context: { request, next: nextFn }, nextFn, seen };
 }
 
-describe("_middleware.js with the REAL registry (both experiments running)", () => {
+// 2026-12-09: dl-hero-01 is off (download paths pass straight through); cold-start runs cs-video-01.
+describe("_middleware.js with the REAL registry (download off, cold-start runs cs-video-01)", () => {
   it.each([
-    ["/lp/download", "dl-hero-01"],
-    ["/lp/take-assessment", "dl-hero-01"],
-    ["/lp/newsletter", "dl-hero-01"],
-    ["/start/x", "dl-hero-01"],
-    ["/lp/cold-start", "cs-hero-01"],
+    ["/lp/cold-start", "cs-video-01"],
   ])("%s: assigns %s — injects script, sets cookie, private no-store", async (path, id) => {
     const { context } = makeContext(path);
     const res = await onRequest(context);
@@ -64,8 +61,8 @@ describe("_middleware.js with the REAL registry (both experiments running)", () 
     expect(res.headers.get("cache-control")).toBe("private, no-store");
   });
 
-  it.each(["/", "/checkout", "/hsa-fsa"])(
-    "%s (not in registry): passes straight through — same response object, no cookie, no script, no new headers",
+  it.each(["/", "/checkout", "/hsa-fsa", "/lp/download", "/lp/take-assessment", "/lp/newsletter", "/start/x"])(
+    "%s (not in registry, or its experiment is off): passes straight through — same response object, no cookie, no script, no new headers",
     async (path) => {
       const upstream = shellResponse();
       const { context, nextFn } = makeContext(path, { "if-none-match": "\"abc\"" }, "GET", async () => upstream);

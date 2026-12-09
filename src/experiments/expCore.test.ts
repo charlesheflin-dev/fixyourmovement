@@ -15,26 +15,31 @@ import {
 } from "../../functions/_lib/expCore.js";
 import { EXPERIMENTS_BY_PATH, EXPERIMENT_PREFIXES } from "../../functions/_data/experiments.js";
 
-describe("registry (functions/_data/experiments.js) — both experiments RUNNING", () => {
+// 2026-12-09: both headline tests closed. dl-hero-01 is off; cold-start runs cs-video-01 (thumbnail test).
+describe("registry (functions/_data/experiments.js) — download OFF, cold-start runs cs-video-01", () => {
   it.each([
-    ["/lp/download", "dl-hero-01"],
-    ["/lp/take-assessment", "dl-hero-01"],
-    ["/lp/newsletter", "dl-hero-01"],
-    ["/start/x", "dl-hero-01"],
-    ["/start/frustrated", "dl-hero-01"],
-    ["/lp/cold-start", "cs-hero-01"],
-  ])("real registry: %s → running experiment %s", (path, id) => {
-    const e = findRunningExperiment(path, EXPERIMENTS_BY_PATH, EXPERIMENT_PREFIXES);
-    expect(e).not.toBeNull();
-    expect(e!.experiment).toBe(id);
+    "/lp/download",
+    "/lp/take-assessment",
+    "/lp/newsletter",
+    "/start/x",
+    "/start/frustrated",
+  ])("real registry: %s → no running experiment (dl-hero-01 is off)", (path) => {
+    expect(findRunningExperiment(path, EXPERIMENTS_BY_PATH, EXPERIMENT_PREFIXES)).toBeNull();
   });
 
-  it("every entry is running and structurally valid", () => {
+  it("real registry: /lp/cold-start → running experiment cs-video-01", () => {
+    const e = findRunningExperiment("/lp/cold-start", EXPERIMENTS_BY_PATH, EXPERIMENT_PREFIXES);
+    expect(e).not.toBeNull();
+    expect(e!.experiment).toBe("cs-video-01");
+  });
+
+  it("every entry is structurally valid; download is off, cold-start is running", () => {
     const entries = [...Object.values(EXPERIMENTS_BY_PATH), ...EXPERIMENT_PREFIXES.map((p) => p[1])];
     for (const e of entries) {
-      expect(e.status).toBe("running");
       expect(isValidConfig(e)).toBe(true);
     }
+    expect(EXPERIMENTS_BY_PATH["/lp/download"].status).toBe("off");
+    expect(EXPERIMENTS_BY_PATH["/lp/cold-start"].status).toBe("running");
   });
 
   it("aliases map to the download experiment; cold-start to its own", () => {
@@ -42,7 +47,7 @@ describe("registry (functions/_data/experiments.js) — both experiments RUNNING
     expect(EXPERIMENTS_BY_PATH["/lp/take-assessment"]).toBe(EXPERIMENTS_BY_PATH["/lp/download"]);
     expect(EXPERIMENTS_BY_PATH["/lp/newsletter"]).toBe(EXPERIMENTS_BY_PATH["/lp/download"]);
     expect(EXPERIMENT_PREFIXES[0][1]).toBe(EXPERIMENTS_BY_PATH["/lp/download"]);
-    expect(EXPERIMENTS_BY_PATH["/lp/cold-start"].experiment).toBe("cs-hero-01");
+    expect(EXPERIMENTS_BY_PATH["/lp/cold-start"].experiment).toBe("cs-video-01");
   });
 });
 
