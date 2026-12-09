@@ -16,6 +16,9 @@ const M2_SRC = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/bf4818914
 const M2_FALLBACK = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/bf481891467550acffc01b7a289183f2/watch";
 const M3_SRC = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/090fe53359d6c5349b3f2c568e94bbe5/iframe";
 const M3_FALLBACK = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/090fe53359d6c5349b3f2c568e94bbe5/watch";
+// Member Edition (FCS_Member_Edition_Companion_Website_Implementation_v1.0): the logo and the
+// bottom card send members back to the app; signed-out visitors land on its sign-in screen.
+const PROGRAM_URL = "https://app.fixyourmovement.com/";
 
 export default function GuideToughDay() {
   const [video, setVideo] = useState<{ src: string; fallback: string } | null>(null);
@@ -26,9 +29,9 @@ export default function GuideToughDay() {
     <div className="fcs-guide">
       <header className="site-header">
         <div className="container header-inner">
-          <Link className="brand" to="/" aria-label="Foot Capacity System home">
+          <a className="brand" href={PROGRAM_URL} aria-label="Foot Capacity System: return to my recovery program">
             <img src="/images/guide/fsclogo-upscale.png" alt="Foot Capacity System" />
-          </Link>
+          </a>
           <div className="header-label">Companion Collection</div>
         </div>
       </header>
@@ -72,6 +75,8 @@ export default function GuideToughDay() {
                   <li><strong>Let your symptoms guide the adjustment.</strong> If something feels like too much today, make it easier.</li>
                   <li><strong>Think temporary.</strong> The goal is to settle things down, then gradually return to your normal progression.</li>
                 </ul>
+                <p>Your Foot Capacity System recovery program is designed to respond to changes in your symptoms. On particularly difficult days, Calm Mode helps reduce the demands on your foot.</p>
+                <p>Continue following your daily recovery plan and use these demonstrations as an educational reference, rather than an additional workout.</p>
               </div>
             </div>
           </div>
@@ -183,9 +188,9 @@ export default function GuideToughDay() {
               <div className="ask-photo"><img src="/images/guide/headshot2.png" alt="Dr. Jonathan Schutza" /></div>
               <div className="ask-copy">
                 <h2>Not sure how to adjust on a tough day?</h2>
-                <p>If your foot isn't responding the way you expected, the Coach can help you think through what you're experiencing.</p>
+                <p>Your AI Coach is available inside your Foot Capacity System recovery program. You can also reach out to Dr. Jonathan through your membership's direct messaging feature while that benefit is active.</p>
               </div>
-              <Link className="button" to="/ask">Ask the Coach</Link>
+              <a className="button" href={PROGRAM_URL}>Return to My Recovery Program</a>
             </div>
           </div>
         </section>
@@ -194,7 +199,7 @@ export default function GuideToughDay() {
           <div className="container">
             <div className="collection-back-inner">
               <p>Want to revisit your morning routine?</p>
-              <Link to="/guide/morning">← Return to First Steps Out of Bed</Link>
+              <Link to="/guide/morning?source=member_edition_morning">← Return to First Steps Out of Bed</Link>
             </div>
           </div>
         </section>

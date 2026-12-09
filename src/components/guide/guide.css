@@ -130,6 +130,7 @@
  .fcs-guide .question{padding:22px 20px}
  .fcs-guide .ask-card{padding:24px 20px}
  .fcs-guide .button{width:100%}
+ .fcs-guide .ask-card .button{white-space:normal;text-align:center;padding:10px 22px}
  .fcs-guide .footer-inner{text-align:center;justify-items:center}
  .fcs-guide .footer-brand{width:100%}
  .fcs-guide .footer-brand .rights-reserved{display:block}

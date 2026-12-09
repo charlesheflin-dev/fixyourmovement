@@ -49,6 +49,7 @@ function AskDrJonathanGlobal() {
     "/ask",
     "/dr-jonathan-schutza",
     "/lp/cold-start",
+    "/guide",   // Member Edition companion pages: members return to the app's AI Coach instead
   ];
   if (excluded.some((path) => pathname.startsWith(path))) return null;
   return (

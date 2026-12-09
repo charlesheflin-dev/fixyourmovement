@@ -16,6 +16,9 @@ const M2_SRC = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/8dfbb7593
 const M2_FALLBACK = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/8dfbb75935b048365be71eca379fdb17/watch";
 const M3_SRC = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/d06210e4b1cf219341a652c07c2dbf4d/iframe";
 const M3_FALLBACK = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/d06210e4b1cf219341a652c07c2dbf4d/watch";
+// Member Edition (FCS_Member_Edition_Companion_Website_Implementation_v1.0): the logo and the
+// bottom card send members back to the app; signed-out visitors land on its sign-in screen.
+const PROGRAM_URL = "https://app.fixyourmovement.com/";
 
 export default function GuideMorning() {
   const [video, setVideo] = useState<{ src: string; fallback: string } | null>(null);
@@ -26,9 +29,9 @@ export default function GuideMorning() {
     <div className="fcs-guide">
       <header className="site-header">
         <div className="container header-inner">
-          <Link className="brand" to="/" aria-label="Foot Capacity System home">
+          <a className="brand" href={PROGRAM_URL} aria-label="Foot Capacity System: return to my recovery program">
             <img src="/images/guide/fsclogo-upscale.png" alt="Foot Capacity System" />
-          </Link>
+          </a>
           <div className="header-label">Companion Collection</div>
         </div>
       </header>
@@ -72,6 +75,7 @@ export default function GuideMorning() {
                   <li>Nothing needs to be forced or pushed aggressively.</li>
                   <li>This isn't a test of what your foot can tolerate. You're simply giving it a little preparation before the day begins.</li>
                 </ul>
+                <p>These movements complement your Foot Capacity System recovery program. Continue following your daily plan, and use this collection as a reference when you need a gentler start to your morning.</p>
               </div>
             </div>
           </div>
@@ -100,27 +104,11 @@ export default function GuideMorning() {
               </article>
 
               <article className="movement-card">
-                <button className="movement-visual js-video" onClick={() => openVideo(M2_SRC, M2_FALLBACK)} aria-label="Play Seated Heel Raise video">
-                  <img src="/images/guide/02-seated-heel-raise.jpg" alt="Dr. Jonathan demonstrating the Seated Heel Raise" />
-                </button>
-                <div className="movement-content">
-                  <div className="movement-number">Movement 02</div>
-                  <h3>Seated Heel Raise</h3>
-                  <p>Gently load your calf and the bottom of your foot while you're still seated, helping prepare those tissues for the transition to standing.</p>
-                  <div className="dosage">
-                    <span className="dosage-label">Do This</span>
-                    <strong>10–20 repetitions<br />Or continue for about 1 minute if you prefer not to count</strong>
-                  </div>
-                  <button className="watch-link js-video" onClick={() => openVideo(M2_SRC, M2_FALLBACK)} aria-label="Watch Seated Heel Raise">Watch <span>→</span></button>
-                </div>
-              </article>
-
-              <article className="movement-card">
                 <button className="movement-visual js-video" onClick={() => openVideo(M3_SRC, M3_FALLBACK)} aria-label="Play Great Toe Flexion Isometric video">
                   <img src="/images/guide/03-great-toe-flexion-isometric.jpg" alt="Dr. Jonathan demonstrating the Great Toe Flexion Isometric" />
                 </button>
                 <div className="movement-content">
-                  <div className="movement-number">Movement 03</div>
+                  <div className="movement-number">Movement 02</div>
                   <h3>Great Toe Flexion Isometric</h3>
                   <p>Wake up the muscles of your big toe and arch before standing, introducing a small amount of muscular activity before you take that first step.</p>
                   <div className="dosage">
@@ -128,6 +116,22 @@ export default function GuideMorning() {
                     <strong>Press down and hold for 3 seconds<br />Repeat 10–20 times</strong>
                   </div>
                   <button className="watch-link js-video" onClick={() => openVideo(M3_SRC, M3_FALLBACK)} aria-label="Watch Great Toe Flexion Isometric">Watch <span>→</span></button>
+                </div>
+              </article>
+
+              <article className="movement-card">
+                <button className="movement-visual js-video" onClick={() => openVideo(M2_SRC, M2_FALLBACK)} aria-label="Play Seated Heel Raise video">
+                  <img src="/images/guide/02-seated-heel-raise.jpg" alt="Dr. Jonathan demonstrating the Seated Heel Raise" />
+                </button>
+                <div className="movement-content">
+                  <div className="movement-number">Movement 03</div>
+                  <h3>Seated Heel Raise</h3>
+                  <p>Gently load your calf and the bottom of your foot while you're still seated, helping prepare those tissues for the transition to standing.</p>
+                  <div className="dosage">
+                    <span className="dosage-label">Do This</span>
+                    <strong>10–20 repetitions<br />Or continue for about 1 minute if you prefer not to count</strong>
+                  </div>
+                  <button className="watch-link js-video" onClick={() => openVideo(M2_SRC, M2_FALLBACK)} aria-label="Watch Seated Heel Raise">Watch <span>→</span></button>
                 </div>
               </article>
 
@@ -179,9 +183,9 @@ export default function GuideMorning() {
               <div className="ask-photo"><img src="/images/guide/headshot2.png" alt="Dr. Jonathan Schutza" /></div>
               <div className="ask-copy">
                 <h2>Still have a question about your foot?</h2>
-                <p>If something here doesn't quite fit what you're experiencing, the Coach can help you think through your next question.</p>
+                <p>Your AI Coach is available inside your Foot Capacity System recovery program. You can also reach out to Dr. Jonathan through your membership's direct messaging feature while that benefit is active.</p>
               </div>
-              <Link className="button" to="/ask">Ask the Coach</Link>
+              <a className="button" href={PROGRAM_URL}>Return to My Recovery Program</a>
             </div>
           </div>
         </section>
