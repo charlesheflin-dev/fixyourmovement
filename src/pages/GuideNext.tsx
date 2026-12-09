@@ -23,6 +23,9 @@ const B2_SRC = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/a09e32e62
 const B2_FALLBACK = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/a09e32e62d22ead26d5dbc3593814f8d/watch";
 const B3_SRC = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/9014e9f3e62c4807ebdb49a068e9204b/iframe";
 const B3_FALLBACK = "https://customer-hene8ngxxo3eajlj.cloudflarestream.com/9014e9f3e62c4807ebdb49a068e9204b/watch";
+// Member Edition (FCS_Member_Edition_Companion_Website_Implementation_v1.0): the logo and the
+// bottom card send members back to the app; signed-out visitors land on its sign-in screen.
+const PROGRAM_URL = "https://app.fixyourmovement.com/";
 
 export default function GuideNext() {
   const [video, setVideo] = useState<{ src: string; fallback: string } | null>(null);
@@ -33,9 +36,9 @@ export default function GuideNext() {
     <div className="fcs-guide">
       <header className="site-header">
         <div className="container header-inner">
-          <Link className="brand" to="/" aria-label="Foot Capacity System home">
+          <a className="brand" href={PROGRAM_URL} aria-label="Foot Capacity System: return to my recovery program">
             <img src="/images/guide/fsclogo-upscale.png" alt="Foot Capacity System" />
-          </Link>
+          </a>
           <div className="header-label">Companion Collection</div>
         </div>
       </header>
@@ -81,6 +84,8 @@ export default function GuideNext() {
                   <li><strong>You may progress differently across categories.</strong> Your calf may be ready for more while your great toe or arch still needs an easier variation.</li>
                   <li><strong>Your response matters more than the number.</strong> Progression is about matching the challenge to your current capacity.</li>
                 </ul>
+                <p>Your Foot Capacity System recovery program is designed to help you progress as your foot becomes ready for more, rather than simply because time has passed.</p>
+                <p>Continue following your daily recovery plan. Use these demonstrations to understand what progression can look like, not as additional exercises you need to complete.</p>
               </div>
             </div>
           </div>
@@ -172,6 +177,7 @@ export default function GuideNext() {
             <h2 className="section-title">Returning to Barefoot</h2>
             <p className="bonus-lead">Barefoot activity doesn't need to be an all-or-nothing decision. These three videos show a gradual way to reintroduce barefoot movement and different surface demands, starting with supported toe movement and progressing toward short periods of standing and walking on a softer surface.</p>
             <div className="progression-intro"><strong>The goal is gradual exposure, not immediately returning to long periods of barefoot standing or walking.</strong></div>
+            <p className="bonus-lead">If returning to barefoot activity is one of your personal goals, use these demonstrations as a reference when your foot is ready. You don't need to add them to your daily recovery plan simply because they're available.</p>
 
             <div className="movement-list">
               <article className="movement-card">
@@ -250,9 +256,9 @@ export default function GuideNext() {
               <div className="ask-photo"><img src="/images/guide/headshot2.png" alt="Dr. Jonathan Schutza" /></div>
               <div className="ask-copy">
                 <h2>Not sure what “ready for more” means for your foot?</h2>
-                <p>If you're unsure whether to progress, hold steady, or temporarily make something easier, the Coach can help you think through what you're experiencing.</p>
+                <p>Your AI Coach is available inside your Foot Capacity System recovery program. You can also reach out to Dr. Jonathan through your membership's direct messaging feature while that benefit is active.</p>
               </div>
-              <Link className="button" to="/ask">Ask the Coach</Link>
+              <a className="button" href={PROGRAM_URL}>Return to My Recovery Program</a>
             </div>
           </div>
         </section>
@@ -262,10 +268,10 @@ export default function GuideNext() {
             <p className="section-kicker">Companion Collections</p>
             <h2 className="section-title">Revisit a collection</h2>
             <div className="library-grid">
-              <Link className="library-card" to="/guide/morning">
+              <Link className="library-card" to="/guide/morning?source=member_edition_morning">
                 <span>First Steps Out of Bed</span><strong>Tomorrow Morning Starts Here</strong><p>Return to the three movements designed for those first steps after rest.</p>
               </Link>
-              <Link className="library-card" to="/guide/tough-day">
+              <Link className="library-card" to="/guide/tough-day?source=member_edition_flareup">
                 <span>Flare-Up Support</span><strong>A Tough Day Doesn't Mean You're Back at the Beginning</strong><p>Return to the lower-demand options for a tougher day.</p>
               </Link>
             </div>
