@@ -437,9 +437,6 @@ export default function DownloadApp() {
             </button>
           </div>
 
-          {/* Stop Guessing. Start Rebuilding. (Matt, 2026-12-10; replaced the From Guesswork → To Clarity card) */}
-          <RebuildSection />
-
           {/* Form card — the header "Free Recovery Plan" button scrolls here */}
           <div id={TOP_FORM_ID} className="bg-white rounded-2xl border border-slate-200 shadow-sm px-8 py-8 mb-4 scroll-mt-6">
             <h2 className="text-3xl font-extrabold text-slate-900 text-center mb-2">
@@ -519,6 +516,9 @@ export default function DownloadApp() {
               <p className="text-slate-500 text-xs text-center mt-1">Free for your first 7 check-ins, then choose a plan.</p>
             </form>
           </div>
+
+          {/* Stop Guessing. Start Rebuilding. (Matt, 2026-12-10; replaced the From Guesswork → To Clarity card) */}
+          <RebuildSection />
 
           {/* You're Not Doing This Alone card */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-8 py-8 mb-4">
