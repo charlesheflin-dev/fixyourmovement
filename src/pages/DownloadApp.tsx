@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import logo from "@/assets/logo.png";
 import MemberStories from "@/components/MemberStories";
 import MemberStoriesPreview, { PREVIEW_TESTIMONIAL_IDS } from "@/components/MemberStoriesPreview";
+import RebuildSection from "@/components/download/RebuildSection";
 import { installUrlWithTracking } from "@/lib/installTracking";
 import { variantFor, withExperimentMeta } from "@/experiments/exp";
 import { DL_HERO_EXPERIMENT, downloadHero } from "@/experiments/heroCopy";
@@ -82,16 +83,6 @@ function InfoCard({ icon, label, children }: { icon: React.ReactNode; label: str
       </div>
       {children}
     </div>
-  );
-}
-
-// ─── CheckCircle icon ────────────────────────────────────────────────────────────
-function CheckCircle() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mt-0.5">
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="9 12 11 14 15 10" />
-    </svg>
   );
 }
 
@@ -446,71 +437,6 @@ export default function DownloadApp() {
             </button>
           </div>
 
-          {/* App showcase card — phones + features + 3-step */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-8 py-8 mb-4">
-
-            {/* From Guesswork → To Clarity */}
-            <div className="flex items-center justify-center gap-3 mb-5">
-              <span className="text-blue-600 text-sm font-semibold">From Guesswork</span>
-              <svg width="80" height="12" viewBox="0 0 80 12" fill="none">
-                <path d="M0 6 H72 M66 1 L78 6 L66 11" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span className="text-blue-600 text-sm font-semibold">To Clarity</span>
-            </div>
-
-            {/* Phone image + features side by side on desktop, stacked on mobile */}
-            <div className="flex flex-col md:flex-row md:items-start gap-8 mb-8">
-              {/* Phone image */}
-              <div className="md:w-1/2">
-                <img
-                  src="/images/3-phones.png"
-                  alt="The Foot Capacity System app"
-                  className="w-full"
-                />
-              </div>
-
-              {/* Features list */}
-              <div className="md:w-1/2 flex flex-col justify-center">
-                <div className="space-y-3">
-                  {[
-                    "No referrals",
-                    "No specialists",
-                    "No copays",
-                    "No insurance approval",
-                    "No waiting rooms",
-                    "No travel or gas",
-                    "No rearranging your life",
-                    "No childcare logistics",
-                  ].map((item, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <CheckCircle />
-                      <span className="text-slate-700 text-sm font-medium">{item}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* 3-step process */}
-            <div className="border-t border-slate-100 pt-6">
-              <div className="grid grid-cols-3 gap-4 text-center">
-                {[
-                  { num: "1", label: "Assess", body: "Answer a few quick questions to build your recovery plan." },
-                  { num: "2", label: "Follow Your Plan", body: "Get daily guidance based on how your foot feels." },
-                  { num: "3", label: "Track Progress", body: "See what's working and keep moving forward." },
-                ].map((step, i) => (
-                  <div key={i}>
-                    <div className="w-10 h-10 rounded-full bg-blue-600 text-white font-bold text-lg flex items-center justify-center mx-auto mb-2">
-                      {step.num}
-                    </div>
-                    <p className="text-blue-600 font-bold text-sm mb-1">{step.label}</p>
-                    <p className="text-slate-500 text-xs leading-snug">{step.body}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
           {/* Form card — the header "Free Recovery Plan" button scrolls here */}
           <div id={TOP_FORM_ID} className="bg-white rounded-2xl border border-slate-200 shadow-sm px-8 py-8 mb-4 scroll-mt-6">
             <h2 className="text-3xl font-extrabold text-slate-900 text-center mb-2">
@@ -590,6 +516,9 @@ export default function DownloadApp() {
               <p className="text-slate-500 text-xs text-center mt-1">Free for your first 7 check-ins, then choose a plan.</p>
             </form>
           </div>
+
+          {/* Stop Guessing. Start Rebuilding. (Matt, 2026-12-10; replaced the From Guesswork → To Clarity card) */}
+          <RebuildSection />
 
           {/* You're Not Doing This Alone card */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm px-8 py-8 mb-4">
