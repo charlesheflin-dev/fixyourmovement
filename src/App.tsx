@@ -36,6 +36,9 @@ const FootCapacitySystem = lazy(() => import("./pages/FootCapacitySystem"));
 const WhenToGetSeenInPerson = lazy(() => import("./pages/WhenToGetSeenInPerson"));
 const Testimonials = lazy(() => import("./pages/Testimonials"));
 const ProgramsCompared = lazy(() => import("./pages/ProgramsCompared"));
+const TakeAssessment = lazy(() => import("./pages/TakeAssessment"));
+const Assessment = lazy(() => import("./pages/Assessment"));
+const AssessmentResults = lazy(() => import("./pages/AssessmentResults"));
 const AskDrJonathan = lazy(() => import("./components/AskDrJonathan.tsx"));
 
 function AskDrJonathanGlobal() {
@@ -215,11 +218,11 @@ const App = ({ Router = BrowserRouter as RouterComponent }: { Router?: RouterCom
                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="/email-confirmation" element={<EmailConfirmation />} />
                   <Route path="/lp/newsletter" element={<Navigate to="/lp/download" replace />} />
-                   <Route path="/lp/take-assessment" element={<Navigate to="/lp/download" replace />} />
+                   <Route path="/lp/take-assessment" element={<TakeAssessment />} />
                     <Route path="/lp/download" element={<DownloadApp />} />
                    <Route path="/lp/cold-start" element={<ColdStart />} />
-                   {/* Assessment funnel retired - old /assessment links land on /lp/download */}
-                   <Route path="/assessment" element={<Navigate to="/lp/download" replace />} />
+                   {/* Assessment funnel restored 2026-12-12 (Charles): /lp/take-assessment -> /assessment -> /assessment-results */}
+                   <Route path="/assessment" element={<Assessment />} />
                    <Route path="/start/*" element={<Navigate to="/lp/download" replace />} />
                    <Route path="/unsubscribed" element={<Unsubscribed />} />
                    <Route path="/checkout" element={<Checkout />} />
@@ -227,7 +230,7 @@ const App = ({ Router = BrowserRouter as RouterComponent }: { Router?: RouterCom
                    <Route path="/survey/:userId" element={<SurveyRedirect />} />
                    <Route path="/survey" element={<SurveyRedirect />} />
                    <Route path="/results/:userId" element={<Results />} />
-                   <Route path="/results" element={<Results />} />                   <Route path="/assessment-results" element={<Navigate to="/lp/download" replace />} />
+                   <Route path="/results" element={<Results />} />                   <Route path="/assessment-results" element={<AssessmentResults />} />
                    <Route path="/ask" element={<AskDrJonathanPage />} />
                     <Route path="/guide/morning" element={<GuideMorning />} />
                     <Route path="/guide/tough-day" element={<GuideToughDay />} />
