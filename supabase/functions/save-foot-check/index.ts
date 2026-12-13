@@ -131,53 +131,180 @@ function esc(s: string): string {
 }
 
 // ─── Breakdown email ────────────────────────────────────────────────────────────
-// PLACEHOLDER COPY (2026-12-13): the structure is final (score, band, all 21 answers,
-// hardest three, where to start); the wording is a stand-in until Matt's approved copy
-// arrives. Replace the text in this function only; do not launch on the placeholder.
+// Draft copy 2026-12-13, pending Dr. Schutza's review of the band, group and where-to-start wording.
 function buildBreakdownEmailHtml(answers: StoredAnswers, score: number, band: Band): string {
-  const rows = QUESTIONS.map((q, i) => {
-    const v = answers[`q${i + 1}`];
-    const label = v === "na" ? "Doesn't apply" : STORED_LABEL[v];
-    return `<tr><td style="padding:8px 0;border-bottom:1px solid #E5E7EB;font-size:14px;color:#0F172A;">${i + 1}. ${esc(q)}</td><td style="padding:8px 0;border-bottom:1px solid #E5E7EB;font-size:14px;color:#334155;text-align:right;white-space:nowrap;">${esc(label)}</td></tr>`;
-  }).join("");
-  const hardest = [...Array(21).keys()]
-    .filter((j) => answers[`q${j + 1}`] !== "na")
-    .sort((a, c) => (answers[`q${a + 1}`] as number) - (answers[`q${c + 1}`] as number) || a - c)
-    .slice(0, 3)
-    .map((j) => `<li style="margin:0 0 6px;">${esc(QUESTIONS[j])} (${esc(STORED_LABEL[answers[`q${j + 1}`] as number])})</li>`)
-    .join("");
+  const BAND_LINE: Record<Band["key"], string> = {
+    mild: "That tells me your foot is handling most of daily life, with a few activities still asking more than it comfortably gives.",
+    moderate: "That tells me foot pain is affecting your life, but you still have a lot to build from.",
+    significant: "That tells me foot pain is having a meaningful impact on your day-to-day life right now. It describes today. It does not predict where you can go.",
+  };
+  const BAND_PROGRESS: Record<Band["key"], string> = {
+    mild: "In this range, progress usually comes from steadily building strength and tolerance in the few activities that still bother you, rather than from resting them.",
+    moderate: "In this range, progress usually comes from calming the foot down first, then rebuilding what it can handle a little at a time. Small, consistent work beats big, occasional effort.",
+    significant: "In this range, the first job is usually to calm things down, not to push harder. Once the foot settles, capacity is rebuilt gradually, starting from what you can do today.",
+  };
+  // Theme of each question, index 0 = q1 (see the lookup in the report).
+  type Theme = "stand" | "stairs" | "everyday" | "work";
+  const THEME_OF: Theme[] = [
+    "stand", "stand", "stairs", "stairs", "stairs", "stand", "stairs",
+    "stairs", "stairs", "stand", "stand", "stand", "stand", "everyday",
+    "everyday", "everyday", "work", "work", "work", "everyday", "work",
+  ];
+  const THEME_LINE: Record<Theme | "none", string> = {
+    stand: "Your hardest activity involves walking or standing, so the starting point is building how long your foot can comfortably bear weight.",
+    stairs: "Your hardest activity involves stairs, slopes or uneven ground, so the starting point is building control and strength through the foot and calf.",
+    everyday: "Your hardest activity is an everyday task, so the starting point is making daily life comfortable again before adding more.",
+    work: "Your hardest activity is work or recreation, so the starting point is rebuilding the base those bigger demands sit on.",
+    none: "Nothing stood out as hard, so the starting point is keeping the capacity you have and building a margin above it.",
+  };
+
+  const all = [...Array(21).keys()];
+  const answered = all.filter((j) => answers[`q${j + 1}`] !== "na");
+  const naNames = all.filter((j) => answers[`q${j + 1}`] === "na").map((j) => QUESTIONS[j]);
+  const numOf = (j: number): number => answers[`q${j + 1}`] as number;
+  const group = (lo: number, hi: number): number[] => answered.filter((j) => numOf(j) >= lo && numOf(j) <= hi);
+
+  const groupHtml = (title: string, intro: string, items: number[]): string => {
+    if (items.length === 0) return "";
+    const lis = items
+      .map((j) => `<li style="margin:0 0 4px;">${esc(QUESTIONS[j])}: ${esc(STORED_LABEL[numOf(j)])}</li>`)
+      .join("");
+    return `<p style="margin:18px 0 4px;font-size:15px;font-weight:700;color:#0f172a;">${title}</p>
+              <p style="margin:0 0 8px;font-size:14px;color:#64748b;">${intro}</p>
+              <ul style="margin:0 0 4px;padding-left:20px;font-size:15px;color:#334155;line-height:1.6;">${lis}</ul>`;
+  };
+  const groups = [
+    groupHtml("Hardest for you right now", "These currently ask more of your foot than it is ready to give. This is where a plan matters most.", group(0, 1)),
+    groupHtml("Some difficulty", "Your foot can do these, but it is working near its limit. These are often the first to improve.", group(2, 3)),
+    groupHtml("No trouble", "This is capacity you already have. It is what we build from.", group(4, 4)),
+  ].join("");
+  const naLine = naNames.length
+    ? `<p style="margin:14px 0 0;font-size:12px;color:#94a3b8;">Not counted: ${naNames.map((n) => esc(n)).join(", ")}.</p>`
+    : "";
+
+  // Hardest = lowest stored value; ties go to the lowest question number; N/A excluded.
+  const ranked = [...answered].sort((a, c) => numOf(a) - numOf(c) || a - c);
+  const hardest = ranked[0];
+  const startLine = numOf(hardest) === 4 ? THEME_LINE.none : THEME_LINE[THEME_OF[hardest]];
+
   return `<!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#FAFAF7;">
-  <div style="background-color:#2563EB;padding:24px 20px;text-align:center;">
-    <p style="margin:0;color:#FFFFFF;font-size:18px;font-weight:700;">Your foot check breakdown</p>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>The Foot Capacity System</title>
+  <style>
+    @media only screen and (max-width: 600px) {
+      .email-wrapper { width: 100% !important; }
+      .email-body { padding: 28px 20px !important; }
+      .email-footer { padding: 20px !important; }
+      h1 { font-size: 24px !important; line-height: 1.3 !important; }
+    }
+  </style>
+</head>
+
+<body style="margin:0;padding:0;background-color:#f1f5f9;">
+
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">
+    Your score, all 21 answers, and where to start.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
   </div>
-  <div style="max-width:520px;margin:0 auto;padding:24px 20px;background:#FFFFFF;">
-    <p style="margin:0 0 4px;font-size:14px;color:#64748B;">Your score</p>
-    <p style="margin:0;font-size:40px;font-weight:800;color:#0F172A;line-height:1;">${score} <span style="font-size:14px;font-weight:400;color:#64748B;">out of 100</span></p>
-    <p style="margin:8px 0 0;font-size:15px;font-weight:700;color:#0F172A;">${esc(band.name)}</p>
-    <p style="margin:8px 0 0;font-size:14px;color:#334155;line-height:1.5;">${esc(band.text)}</p>
-    <p style="margin:8px 0 0;font-size:12px;color:#64748B;">Foot &amp; Ankle Ability Measure (FAAM), daily activities.</p>
 
-    <p style="margin:24px 0 8px;font-size:16px;font-weight:700;color:#0F172A;">The activities you rated hardest</p>
-    <ol style="margin:0;padding-left:20px;font-size:14px;color:#334155;line-height:1.5;">${hardest}</ol>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
 
-    <p style="margin:24px 0 8px;font-size:16px;font-weight:700;color:#0F172A;">All 21 answers</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${rows}</table>
+        <table role="presentation" class="email-wrapper" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:8px;overflow:hidden;border:1px solid #e2e8f0;">
 
-    <p style="margin:24px 0 8px;font-size:16px;font-weight:700;color:#0F172A;">Where to start</p>
-    <p style="margin:0;font-size:14px;color:#334155;line-height:1.5;">The Foot Capacity System starts everyone at Phase 1 (Reset) with short daily sessions, and re-checks this same score so you can watch it move.</p>
-    <p style="margin:20px 0 0;text-align:center;"><a href="https://fixyourmovement.com/lp/cold-start" style="display:inline-block;background:#2563EB;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:15px;padding:14px 22px;border-radius:12px;">Start My Free Recovery Plan</a></p>
+          <tr>
+            <td style="background-color:#ffffff;padding:28px 40px 24px;border-bottom:1px solid #e2e8f0;text-align:center;">
+              <img src="https://fixyourmovement.com/logo.png" alt="FCS" width="72" style="display:block;margin:0 auto 10px;height:auto;border:0;">
+              <span style="display:block;font-size:16px;font-weight:700;color:#0f172a;letter-spacing:-0.2px;line-height:1.2;">The Foot Capacity System</span>
+              <span style="display:block;font-size:11px;color:#94a3b8;letter-spacing:0.4px;text-transform:uppercase;margin-top:4px;">Dr. Jonathan Schutza, PT, DPT</span>
+            </td>
+          </tr>
 
-    <p style="margin:24px 0 0;font-size:12px;color:#64748B;line-height:1.5;">Sudden injury, numbness, or pain that wakes you at night? <a href="https://fixyourmovement.com/blog/red-flags-in-plantar-fasciitis-when-to-seek-immediate-professional-care/" style="color:#2563EB;">Get seen in person first</a>. This breakdown is general information, not a diagnosis.</p>
-    <p style="margin:16px 0 0;font-size:11px;color:#94A3B8;">You asked for this at fixyourmovement.com. Dr. Jonathan Schutza, PT, DPT &middot; The Foot Capacity System.</p>
-  </div>
-</body>
-</html>`;
+          <tr>
+            <td class="email-body" style="padding:40px 40px 36px;">
+
+              <p style="margin:0 0 20px;font-size:16px;color:#475569;line-height:1.6;">
+                Hi there,
+              </p>
+
+              <h1 style="margin:0 0 22px;font-size:28px;font-weight:700;color:#0f172a;line-height:1.25;letter-spacing:-0.5px;">
+                Your foot check breakdown
+              </h1>
+
+              <p style="margin:0 0 18px;font-size:16px;color:#334155;line-height:1.7;">
+                Your score is <strong>${score} out of 100</strong>, which falls in the <strong>${esc(band.name)}</strong> range.
+              </p>
+
+              <p style="margin:0 0 18px;font-size:16px;color:#334155;line-height:1.7;">
+                ${BAND_LINE[band.key]}
+              </p>
+
+              <p style="margin:28px 0 8px;font-size:18px;font-weight:700;color:#0f172a;">Your answers, grouped</p>
+              ${groups}
+              ${naLine}
+
+              <p style="margin:28px 0 8px;font-size:18px;font-weight:700;color:#0f172a;">What usually moves a score like yours</p>
+              <p style="margin:0 0 18px;font-size:16px;color:#334155;line-height:1.7;">
+                ${BAND_PROGRESS[band.key]}
+              </p>
+
+              <p style="margin:28px 0 8px;font-size:18px;font-weight:700;color:#0f172a;">Where to start</p>
+              <p style="margin:0 0 18px;font-size:16px;color:#334155;line-height:1.7;">
+                ${startLine}
+              </p>
+              <p style="margin:0 0 18px;font-size:16px;color:#334155;line-height:1.7;">
+                The free recovery plan starts everyone in Phase 1 (Reset), with one short routine a day and a quick daily check-in.
+              </p>
+
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:30px auto 6px;">
+                <tr>
+                  <td align="center" style="background-color:#2563eb;border-radius:8px;">
+                    <a href="https://fixyourmovement.com/lp/cold-start?source=email__foot_check_breakdown" style="display:inline-block;padding:15px 28px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;">Start My Free Recovery Plan &rarr;</a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:28px 0 4px;font-size:16px;color:#334155;line-height:1.7;">
+                Take Care &amp; God Bless,<br>
+                Dr. Jonathan Schutza, PT, DPT
+              </p>
+
+              <p style="margin:0;font-size:13px;color:#94a3b8;line-height:1.6;">
+                The Foot Capacity System
+              </p>
+
+            </td>
+          </tr>
+
+          <tr>
+            <td class="email-footer" style="padding:24px 40px;background-color:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;">
+
+              <p style="margin:0 0 10px;font-size:13px;color:#94a3b8;line-height:1.6;">
+                <a href="https://fixyourmovement.com" style="color:#64748b;text-decoration:none;">fixyourmovement.com</a>
+              </p>
+
+              <p style="margin:0;font-size:11px;color:#cbd5e1;line-height:1.5;">
+                &copy; 2026 The Foot Capacity System. All rights reserved.<br>
+                This email is for informational purposes only and does not constitute medical advice.<br>
+                Consult your physician before beginning any new exercise or recovery program.
+              </p>
+
+            </td>
+          </tr>
+
+        </table>
+
+      </td>
+    </tr>
+  </table>
+
+</body></html>`;
 }
 
-async function sendBreakdownEmail(toEmail: string, html: string): Promise<boolean> {
+async function sendBreakdownEmail(toEmail: string, html: string, score: number): Promise<boolean> {
   const resendApiKey = Deno.env.get("RESEND_API_KEY");
   if (!resendApiKey) {
     console.error("[save-foot-check] RESEND_API_KEY not set; breakdown email not sent");
@@ -190,7 +317,7 @@ async function sendBreakdownEmail(toEmail: string, html: string): Promise<boolea
     body: JSON.stringify({
       from: "Dr. Schutza <noreply@fixyourmovement.com>",
       to: toEmail,
-      subject: "Your foot check breakdown",
+      subject: `Your foot check breakdown: ${score} out of 100`,
       html,
     }),
   });
@@ -362,7 +489,7 @@ Deno.serve(async (req) => {
         await addToAweber(email, row.topic, row.score, band, answers);
       }
 
-      const sent = await sendBreakdownEmail(email, buildBreakdownEmailHtml(answers, row.score, band));
+      const sent = await sendBreakdownEmail(email, buildBreakdownEmailHtml(answers, row.score, band), row.score);
       if (!sent) return json(req, 502, { error: "Email not sent" });
       await supabase.from("foot_check_results").update({ email_sent_at: new Date().toISOString() }).eq("id", resultId);
 
