@@ -24,10 +24,7 @@
 // WHY one row per email there: the prefill reads with .maybeSingle(); two rows for one
 // email make it fail silently.
 //
-// Secrets: RESEND_API_KEY (already set for the project). Optional, until the new AWeber
-// list exists: AWEBER_FOOT_CHECK_LISTNAME (e.g. "awlist1234567") and
-// AWEBER_FOOT_CHECK_FORM_ID (the list's web form id). With either unset the AWeber add
-// is skipped and logged; everything else still runs.
+// Secrets: RESEND_API_KEY (already set for the project). No others.
 // ============================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -205,25 +202,34 @@ async function sendBreakdownEmail(toEmail: string, html: string): Promise<boolea
   return true;
 }
 
-// Adds the subscriber to the foot-check AWeber list through the list's own web form
-// endpoint, with topic + band tags. Non-fatal by design: a failure here must not stop the
-// breakdown email. Skipped (logged) until both secrets are set.
-async function addToAweber(email: string, topic: string | null, band: Band): Promise<void> {
-  const listname = Deno.env.get("AWEBER_FOOT_CHECK_LISTNAME");
-  const formId = Deno.env.get("AWEBER_FOOT_CHECK_FORM_ID");
-  if (!listname || !formId) {
-    console.log("[save-foot-check] AWeber list not configured; subscriber add skipped");
-    return;
-  }
+// Adds the subscriber to the "Foot Check" AWeber list (awlist6990537, created 2026-12-13,
+// confirmed opt-in OFF) through AWeber's own form endpoint, with tags and custom fields so
+// the follow-up sequence can print the visitor's real numbers. The custom fields must exist
+// on the list under exactly these names (case-sensitive): fc_score, fc_band, fc_topic,
+// fc_hardest_1, fc_hardest_2, fc_hardest_3. Non-fatal by design: a failure here must not
+// stop the breakdown email. No visitor ever sees the redirect pages (this is a server call).
+const AWEBER_FOOT_CHECK_LISTNAME = "awlist6990537";
+
+async function addToAweber(email: string, topic: string | null, score: number, band: Band, answers: StoredAnswers): Promise<void> {
+  const hardest = [...Array(21).keys()]
+    .filter((j) => answers[`q${j + 1}`] !== "na")
+    .sort((a, c) => (answers[`q${a + 1}`] as number) - (answers[`q${c + 1}`] as number) || a - c)
+    .slice(0, 3)
+    .map((j) => QUESTIONS[j]);
   const params = new URLSearchParams();
-  params.append("meta_web_form_id", formId);
-  params.append("meta_split_id", "");
-  params.append("listname", listname);
+  params.append("listname", AWEBER_FOOT_CHECK_LISTNAME);
+  params.append("redirect", "https://fixyourmovement.com/lp/cold-start");
+  params.append("meta_redirect_onlist", "https://fixyourmovement.com/lp/cold-start");
   params.append("meta_adtracking", "Blog_Foot_Check");
   params.append("meta_message", "1");
   params.append("meta_required", "email");
-  params.append("meta_tooltip", "");
-  params.append("tags", ["foot_check", `fc_topic_${topic ?? "none"}`, `fc_band_${band.key}`].join(","));
+  params.append("meta_tags", ["foot_check", `fc_topic_${topic ?? "none"}`, `fc_band_${band.key}`].join(","));
+  params.append("custom fc_score", String(score));
+  params.append("custom fc_band", band.name);
+  params.append("custom fc_topic", topic ?? "none");
+  params.append("custom fc_hardest_1", hardest[0] ?? "");
+  params.append("custom fc_hardest_2", hardest[1] ?? "");
+  params.append("custom fc_hardest_3", hardest[2] ?? "");
   params.append("email", email);
   try {
     const res = await fetch("https://www.aweber.com/scripts/addlead.pl", {
@@ -233,7 +239,7 @@ async function addToAweber(email: string, topic: string | null, band: Band): Pro
       body: params,
       redirect: "manual",
     });
-    console.log("[save-foot-check] AWeber add status:", res.status);
+    console.log("[save-foot-check] AWeber add status:", res.status, res.headers.get("location") ?? "");
   } catch (err) {
     console.error("[save-foot-check] AWeber add failed (non-fatal):", err);
   }
@@ -345,7 +351,7 @@ Deno.serve(async (req) => {
         }
       }
 
-      await addToAweber(email, row.topic, band);
+      await addToAweber(email, row.topic, row.score, band, answers);
 
       const sent = await sendBreakdownEmail(email, buildBreakdownEmailHtml(answers, row.score, band));
       if (!sent) return json(req, 502, { error: "Email not sent" });
