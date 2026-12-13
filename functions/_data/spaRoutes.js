@@ -6,7 +6,7 @@
 export const SPA_EXACT = [
   "/", "/privacy-policy", "/terms-of-service", "/contact", "/thank-you", "/refund-policy",
   "/eula", "/hsa-fsa", "/dr-jonathan-schutza", "/email-confirmation", "/lp/newsletter",
-  "/lp/take-assessment", "/lp/download", "/lp/cold-start", "/assessment", "/assessment-results",
+  "/lp/take-assessment", "/lp/download", "/lp/cold-start", "/lp/foot-check", "/assessment", "/assessment-results",
   "/unsubscribed", "/checkout", "/upgrade", "/survey", "/results", "/ask",
   "/guide/morning", "/guide/tough-day", "/guide/next", "/foot-capacity-system",
   "/when-to-get-seen-in-person", "/testimonials", "/best-at-home-plantar-fasciitis-programs",
