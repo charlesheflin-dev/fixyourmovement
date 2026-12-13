@@ -42,6 +42,38 @@ async function authState(request, env) {
   return crypto.subtle.timingSafeEqual(a, b) ? "ok" : "bad";
 }
 
+// ── Blog foot check (2026-12-13) ──────────────────────────────────────────────
+// The "Foot Check" list (awlist6990537, confirmed opt-in OFF). save-foot-check (Supabase
+// edge function) adds a subscriber here when a visitor asks for their emailed breakdown,
+// with tags + custom fields so the follow-up sequence can print their real numbers.
+// Server-only: requires X-FCS-Worker-Key ALWAYS (not subject to the observe-only flag),
+// because this branch CREATES subscribers. Tags and field names are allow-listed.
+const FOOT_CHECK_LIST_ID = "6990537";
+const FOOT_CHECK_TAG_RE = /^(foot_check|fc_topic_[a-z0-9_]{1,30}|fc_band_(mild|moderate|significant))$/;
+const FOOT_CHECK_FIELDS = ["fc_score", "fc_band", "fc_topic", "fc_hardest_1", "fc_hardest_2", "fc_hardest_3"];
+
+async function addFootCheckSubscriber(accessToken, accountId, email, tags, customFields) {
+  const url = `${AWEBER_API_BASE}/accounts/${accountId}/lists/${FOOT_CHECK_LIST_ID}/subscribers`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email,
+      tags,
+      custom_fields: customFields,
+      ad_tracking: "blog_foot_check",
+      update_existing: "true",
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`Foot check subscriber add failed: ${res.status}`);
+  }
+  return res.status;
+}
+
 function determineArchetype(answers) {
   const { q1, q2, q3, q4, q5 } = answers;
 
@@ -236,6 +268,51 @@ export default {
       if (!email) {
         return new Response(JSON.stringify({ error: "Missing email" }), {
           status: 400,
+          headers: {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": getAllowedOrigin(request),
+          },
+        });
+      }
+
+      // ── Foot check add branch (server-only, hard-gated) ─────────────────────
+      if (body.foot_check_add === true) {
+        if ((await authState(request, env)) !== "ok") {
+          return new Response(JSON.stringify({ error: "Forbidden" }), {
+            status: 403,
+            headers: {
+              "Content-Type": "application/json",
+              "Access-Control-Allow-Origin": getAllowedOrigin(request),
+            },
+          });
+        }
+        const tags = Array.isArray(body.tags)
+          ? body.tags.filter((t) => typeof t === "string" && FOOT_CHECK_TAG_RE.test(t)).slice(0, 5)
+          : [];
+        const customFields = {};
+        for (const name of FOOT_CHECK_FIELDS) {
+          const v = body.custom_fields ? body.custom_fields[name] : undefined;
+          if (typeof v === "string") customFields[name] = v.slice(0, 100);
+        }
+        const accessToken = await refreshAccessToken(env);
+        const accountId = await getAccountId(accessToken);
+        const addStatus = await addFootCheckSubscriber(accessToken, accountId, email, tags, customFields);
+        // An API add can land unconfirmed even with opt-in off; this visitor asked for the
+        // email, so make the subscriber subscribed (same helper trial_accepted uses).
+        let status = null;
+        try {
+          const sub = await findSubscriber(accessToken, accountId, FOOT_CHECK_LIST_ID, email);
+          status = sub ? sub.status : null;
+          if (sub && sub.status === "unconfirmed") {
+            await confirmSubscriber(accessToken, accountId, FOOT_CHECK_LIST_ID, email);
+            status = "subscribed";
+          }
+        } catch (err) {
+          console.log(`[Worker] foot check status check failed: ${err.message}`);
+        }
+        console.log(JSON.stringify({ kind: "foot_check_add", addStatus, status, tags: tags.length }));
+        return new Response(JSON.stringify({ success: true, status }), {
+          status: 200,
           headers: {
             "Content-Type": "application/json",
             "Access-Control-Allow-Origin": getAllowedOrigin(request),

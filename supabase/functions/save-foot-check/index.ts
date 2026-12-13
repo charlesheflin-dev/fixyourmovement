@@ -24,7 +24,7 @@
 // WHY one row per email there: the prefill reads with .maybeSingle(); two rows for one
 // email make it fail silently.
 //
-// Secrets: RESEND_API_KEY (already set for the project). No others.
+// Secrets: RESEND_API_KEY and FCS_WORKER_KEY (both already set for the project).
 // ============================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -203,43 +203,45 @@ async function sendBreakdownEmail(toEmail: string, html: string): Promise<boolea
 }
 
 // Adds the subscriber to the "Foot Check" AWeber list (awlist6990537, created 2026-12-13,
-// confirmed opt-in OFF) through AWeber's own form endpoint, with tags and custom fields so
-// the follow-up sequence can print the visitor's real numbers. The custom fields must exist
-// on the list under exactly these names (case-sensitive): fc_score, fc_band, fc_topic,
-// fc_hardest_1, fc_hardest_2, fc_hardest_3. Non-fatal by design: a failure here must not
-// stop the breakdown email. No visitor ever sees the redirect pages (this is a server call).
-const AWEBER_FOOT_CHECK_LISTNAME = "awlist6990537";
+// confirmed opt-in OFF) with tags + custom fields so the follow-up sequence can print the
+// visitor's real numbers. Goes through the Cloudflare Worker's server-only foot_check_add
+// branch (AWeber's official API): AWeber answers a server-side post to its public form
+// endpoint with a CAPTCHA, so that route is not used. The six custom fields must exist on
+// the list under exactly these names. Non-fatal by design: a failure here must not stop
+// the breakdown email.
+const WORKER_URL = "https://fcs-archetype-worker.charles-heflin.workers.dev";
 
 async function addToAweber(email: string, topic: string | null, score: number, band: Band, answers: StoredAnswers): Promise<void> {
+  const workerKey = Deno.env.get("FCS_WORKER_KEY");
+  if (!workerKey) {
+    console.error("[save-foot-check] FCS_WORKER_KEY not set; AWeber add skipped");
+    return;
+  }
   const hardest = [...Array(21).keys()]
     .filter((j) => answers[`q${j + 1}`] !== "na")
     .sort((a, c) => (answers[`q${a + 1}`] as number) - (answers[`q${c + 1}`] as number) || a - c)
     .slice(0, 3)
     .map((j) => QUESTIONS[j]);
-  const params = new URLSearchParams();
-  params.append("listname", AWEBER_FOOT_CHECK_LISTNAME);
-  params.append("redirect", "https://fixyourmovement.com/lp/cold-start");
-  params.append("meta_redirect_onlist", "https://fixyourmovement.com/lp/cold-start");
-  params.append("meta_adtracking", "Blog_Foot_Check");
-  params.append("meta_message", "1");
-  params.append("meta_required", "email");
-  params.append("meta_tags", ["foot_check", `fc_topic_${topic ?? "none"}`, `fc_band_${band.key}`].join(","));
-  params.append("custom fc_score", String(score));
-  params.append("custom fc_band", band.name);
-  params.append("custom fc_topic", topic ?? "none");
-  params.append("custom fc_hardest_1", hardest[0] ?? "");
-  params.append("custom fc_hardest_2", hardest[1] ?? "");
-  params.append("custom fc_hardest_3", hardest[2] ?? "");
-  params.append("email", email);
   try {
-    const res = await fetch("https://www.aweber.com/scripts/addlead.pl", {
+    const res = await fetch(WORKER_URL, {
       method: "POST",
-      signal: AbortSignal.timeout(10000),
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: params,
-      redirect: "manual",
+      signal: AbortSignal.timeout(15000),
+      headers: { "Content-Type": "application/json", "X-FCS-Worker-Key": workerKey },
+      body: JSON.stringify({
+        foot_check_add: true,
+        email,
+        tags: ["foot_check", `fc_topic_${topic ?? "none"}`, `fc_band_${band.key}`],
+        custom_fields: {
+          fc_score: String(score),
+          fc_band: band.name,
+          fc_topic: topic ?? "none",
+          fc_hardest_1: hardest[0] ?? "",
+          fc_hardest_2: hardest[1] ?? "",
+          fc_hardest_3: hardest[2] ?? "",
+        },
+      }),
     });
-    console.log("[save-foot-check] AWeber add status:", res.status, res.headers.get("location") ?? "");
+    if (!res.ok) console.error("[save-foot-check] AWeber add rejected (non-fatal):", res.status);
   } catch (err) {
     console.error("[save-foot-check] AWeber add failed (non-fatal):", err);
   }
