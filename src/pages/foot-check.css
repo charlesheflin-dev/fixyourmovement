@@ -1,0 +1,129 @@
+/* /lp/foot-check — values copied from Matt's approved mockup (page1-mockup.html, 2026-12-12).
+   The visuals are locked: do not change sizes, colours, spacing or alignment here without Matt.
+   Everything is scoped under .fc so the site's Tailwind base cannot leak in or out. */
+.fc{--blue:#2563eb;--ink:#0f172a;--mut:#64748b;--line:#e5e7eb;background:#fff;min-height:100vh;font:14px/1.4 Inter,system-ui,"Segoe UI",sans-serif;color:var(--ink)}
+.fc *{box-sizing:border-box}
+.fc .col{max-width:480px;margin:0 auto}
+.fc .topic,.fc .h2,.fc .lede,.fc .redflag,.fc .cheer,.fc .echo,.fc .emailbox p,.fc .trial h3{text-wrap:balance}
+.fc .hdr{height:40px;display:flex;align-items:flex-end;padding:0 24px 4px;font-weight:800;font-size:13px;letter-spacing:.005em}
+.fc .hdr i{font-style:normal;color:var(--blue)}
+.fc .pad{padding:8px 18px 0}
+
+.fc .topic{background:var(--blue);color:#fff;border-radius:14px;padding:11px 16px;font-size:18.5px;font-weight:800;line-height:1.22;text-align:center;letter-spacing:-.005em}
+.fc .topic.red{background:#dc2626}
+.fc .h2{font-size:16.5px;font-weight:800;line-height:1.2;margin:12px 0 0;text-align:center;letter-spacing:-.01em}
+.fc .lede{font-size:13px;color:#334155;margin:5px 6px 0;text-align:center;line-height:1.45}
+.fc .redflag{margin-top:9px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;border-radius:12px;padding:7px 10px;font-size:12px;line-height:1.35;text-align:center}
+.fc .redflag a{color:#991b1b;font-weight:700;text-decoration:underline}
+
+.fc .trust{display:flex;align-items:center;margin-top:11px;padding:7px 8px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 1px 6px rgba(15,23,42,.06)}
+.fc .trust .hs{width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.fc .trust .div{width:1px;align-self:stretch;background:var(--line);margin:2px 7px}
+.fc .trust .tx{flex:1;min-width:0}
+.fc .trust .n{font-size:10.3px;font-weight:800;white-space:nowrap;letter-spacing:-.02em}
+.fc .trust .s{font-size:10.3px;letter-spacing:-.025em;color:#475569;white-space:nowrap;margin-top:2px}
+.fc .trust .fcs{width:32px;height:auto;flex-shrink:0}
+
+.fc .legend{display:flex;align-items:flex-end;gap:12px;margin-top:11px;padding:0 2px}
+.fc .legend .k{font-size:11px;font-weight:800;white-space:nowrap;padding-bottom:5px}
+.fc .legend .r{flex:1}
+.fc .legend .ends{display:flex;justify-content:space-between;font-size:11px;color:#334155;margin-bottom:4px}
+.fc .legend .grad{height:5px;border-radius:9px;background:linear-gradient(90deg,#65a30d 0%,#84cc16 20%,#eab308 45%,#f97316 70%,#dc2626 100%)}
+
+.fc .prog{margin-top:12px;display:flex;align-items:center;gap:12px;font-size:11.5px;color:#334155;padding:0 2px}
+.fc .bar{flex:1;height:7px;border-radius:99px;background:#eef2f7;overflow:hidden}
+.fc .bar i{display:block;height:100%;width:0;background:#16a34a;border-radius:99px;transition:width .25s}
+.fc .progTxt{white-space:nowrap}
+
+.fc .q{border:1px solid var(--line);border-radius:14px;padding:9px 11px 10px;margin-top:9px;background:#fff;box-shadow:0 1px 6px rgba(15,23,42,.05);transition:opacity .2s,border-color .2s}
+.fc .q.dim{opacity:.55}
+.fc .q.cur{border-color:#bfdbfe;box-shadow:0 2px 12px rgba(37,99,235,.12)}
+.fc .q p{margin:0 0 7px;font-weight:800;font-size:13.5px;letter-spacing:-.005em}
+.fc .q p small{display:block;font-weight:500;color:#475569;font-size:10.5px;margin-bottom:1px;letter-spacing:0}
+.fc .ans{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.fc .ans button{--c:#16a34a;border:1.5px solid var(--c);background:#fff;border-radius:10px;height:40px;font:800 11.5px/1 Inter,system-ui,sans-serif;color:var(--c);cursor:pointer;padding:0 1px;white-space:nowrap;transition:background .15s,color .15s}
+@media (hover:hover){.fc .ans button:hover{background:color-mix(in srgb,var(--c) 10%,#fff)}}
+.fc .ans button.sel{background:var(--c);color:#fff}
+.fc .ans button.off{opacity:.5}
+
+.fc .next{margin:16px 0 8px;height:48px;border-radius:14px;background:var(--blue);opacity:.45;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;font-size:15.5px;transition:opacity .2s;cursor:default;border:0;width:100%;font-family:inherit}
+.fc .next svg{width:20px;height:20px}
+.fc .next.ready{opacity:1;cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.3)}
+.fc .small{font-size:11.5px;color:#475569;text-align:center;margin:0 0 14px;white-space:nowrap}
+.fc .inperson{display:flex;align-items:flex-start;gap:10px;font-size:12px;color:#334155;padding:4px 4px 14px}
+.fc .inperson a{color:var(--blue);font-weight:600;text-decoration:underline}
+.fc .inperson svg{width:18px;height:18px;flex-shrink:0;color:var(--blue);margin-top:1px}
+.fc .bio{border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 14px;background:#fff;box-shadow:0 1px 6px rgba(15,23,42,.05)}
+.fc .bio .top{display:flex;gap:12px}
+.fc .bio .top img{width:62px;height:62px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.fc .bio .vd{width:1px;background:var(--line)}
+.fc .bio h4{margin:0 0 4px;font-size:13.5px;font-weight:700}
+.fc .bio p{margin:0;font-size:12px;color:#334155;line-height:1.45}
+.fc .bio .by{display:flex;align-items:center;gap:12px;margin-top:12px;padding-left:22px}
+.fc .bio .by img{width:38px;height:auto}
+.fc .bio .by .vd{align-self:stretch}
+.fc .bio .by span{font-size:11px;color:#475569;line-height:1.4}
+.fc .foot{font-size:10.5px;color:var(--mut);text-align:center;padding:4px 0 22px}
+.fc .foot a{color:inherit;text-decoration:none}
+
+.fc .p2head{display:flex;align-items:center;justify-content:space-between;margin-top:4px}
+.fc .p2head .k{font-size:11.5px;font-weight:800;color:var(--blue);text-transform:uppercase;letter-spacing:.06em}
+.fc .p2head button{font:inherit;font-size:12px;color:var(--mut);background:none;border:0;padding:0;cursor:pointer}
+.fc .cheer{font-size:17px;font-weight:800;margin:8px 0 0;text-align:center}
+.fc .na{display:block;margin:7px auto 0;border:1px dashed #cbd5e1;background:#fff;color:#64748b;border-radius:99px;font:600 11px/1 Inter,system-ui,sans-serif;padding:6px 12px;cursor:pointer}
+.fc .na.sel{background:#64748b;border-color:#64748b;color:#fff;border-style:solid}
+.fc .na.off{opacity:.5}
+
+.fc .scoring{position:fixed;inset:0;background:rgba(255,255,255,.96);z-index:60;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-weight:700;color:#334155}
+.fc .spin{width:34px;height:34px;border-radius:50%;border:4px solid #dbeafe;border-top-color:var(--blue);animation:fc-sp .8s linear infinite}
+@keyframes fc-sp{to{transform:rotate(360deg)}}
+.fc .rk{font-size:11.5px;font-weight:800;color:var(--blue);text-transform:uppercase;letter-spacing:.06em;text-align:center;margin-top:6px}
+.fc .echo{background:#eff6ff;color:#1e3a8a;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:700;text-align:center;margin-top:8px;line-height:1.35}
+.fc .echo.red{background:#fef2f2;color:#991b1b}
+.fc .scorecard{border:1px solid var(--line);border-radius:16px;padding:14px 14px 16px;margin-top:10px;text-align:center;box-shadow:0 1px 6px rgba(15,23,42,.06)}
+.fc .dial{position:relative;width:150px;height:150px;margin:0 auto}
+.fc .dial svg{width:150px;height:150px;transform:rotate(-90deg)}
+.fc .dial .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.fc .dial .num b{font-size:42px;font-weight:800;line-height:1;letter-spacing:-.02em}
+.fc .dial .num span{font-size:12px;color:var(--mut);margin-top:2px}
+.fc .bandpill{display:inline-block;margin-top:8px;border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:800;color:#fff}
+.fc .sclabel{font-size:11px;color:var(--mut);margin-top:6px}
+.fc .meaning{font-size:13.5px;color:#1e293b;line-height:1.5;margin:10px 2px 0;text-align:left}
+.fc .sec{font-size:14.5px;font-weight:800;margin:16px 0 0}
+.fc .hard{margin-top:8px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.fc .hard div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;font-size:13px;font-weight:600;border-top:1px solid var(--line)}
+.fc .hard div:first-child{border-top:0}
+.fc .hard span{flex-shrink:0;border-radius:8px;padding:3px 8px;font-size:11px;font-weight:800;color:#fff}
+.fc .hardnote{font-size:11.5px;color:var(--mut);margin-top:6px}
+.fc .emailbox{margin-top:16px;border-radius:16px;padding:16px 14px;background:#0f172a;color:#fff}
+.fc .emailbox h3{margin:0;font-size:18px;font-weight:800;text-align:center}
+.fc .emailbox p{margin:6px 0 0;font-size:12.5px;color:#cbd5e1;text-align:center;line-height:1.45}
+.fc .emailbox ul{margin:10px 0 0;padding:0;list-style:none;font-size:12.5px;color:#e2e8f0}
+.fc .emailbox li{padding:3px 0 3px 22px;position:relative}
+.fc .emailbox li:before{content:"";position:absolute;left:4px;top:8px;width:9px;height:5px;border-left:2px solid #4ade80;border-bottom:2px solid #4ade80;transform:rotate(-45deg)}
+.fc .emailbox input{display:block;width:100%;height:46px;border-radius:12px;border:0;margin-top:12px;padding:0 14px;font:15px Inter,system-ui,sans-serif;color:#0f172a;background:#fff}
+.fc .emailbox button{width:100%;height:48px;border-radius:12px;border:0;margin-top:8px;background:var(--blue);color:#fff;font:800 15px Inter,system-ui,sans-serif;cursor:pointer}
+.fc .emailbox button:disabled{opacity:.7;cursor:default}
+.fc .emailbox .safe{font-size:11.5px;color:#94a3b8;margin-top:8px}
+.fc .emailbox .err{font-size:12px;color:#fca5a5;margin-top:8px;text-align:center}
+.fc .emailbox .done{text-align:center;font-weight:700;color:#4ade80;margin-top:12px}
+.fc .trial{margin-top:16px;border:1px solid var(--line);border-radius:16px;padding:16px 14px;box-shadow:0 1px 6px rgba(15,23,42,.05)}
+.fc .trial .k{font-size:11px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;text-align:center}
+.fc .trial h3{margin:4px 0 0;font-size:19px;font-weight:800;text-align:center;letter-spacing:-.01em}
+.fc .trial .who{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px}
+.fc .trial .who img.hs{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.fc .trial .who img.l{width:34px;height:auto}
+.fc .trial .who span{font-size:12px;color:#334155;line-height:1.3}
+.fc .trial ul{margin:12px 0 0;padding:0;list-style:none}
+.fc .trial li{display:flex;gap:10px;font-size:13px;color:#1e293b;padding:5px 0;line-height:1.4}
+.fc .trial li i{flex-shrink:0;width:22px;height:22px;border-radius:50%;background:#eff6ff;color:var(--blue);font-style:normal;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+.fc .trial .cta{width:100%;height:50px;border-radius:14px;border:0;margin-top:12px;background:var(--blue);color:#fff;font:800 15.5px Inter,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:0 4px 14px rgba(37,99,235,.3);text-decoration:none}
+.fc .trial .cta svg{width:20px;height:20px}
+.fc .trial .sm{font-size:11.5px;color:var(--mut);text-align:center;margin-top:8px}
+
+/* Spec 3.8: phones narrower than 375px (e.g. 360px Android). */
+@media (max-width:374.98px){
+  .fc .pad{padding:8px 12px 0}
+  .fc .trust .n,.fc .trust .s{font-size:9.9px}
+  .fc .ans button{font-size:11px}
+}

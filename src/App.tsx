@@ -36,6 +36,7 @@ const FootCapacitySystem = lazy(() => import("./pages/FootCapacitySystem"));
 const WhenToGetSeenInPerson = lazy(() => import("./pages/WhenToGetSeenInPerson"));
 const Testimonials = lazy(() => import("./pages/Testimonials"));
 const ProgramsCompared = lazy(() => import("./pages/ProgramsCompared"));
+const FootCheck = lazy(() => import("./pages/FootCheck"));
 const AskDrJonathan = lazy(() => import("./components/AskDrJonathan.tsx"));
 
 function AskDrJonathanGlobal() {
@@ -49,6 +50,7 @@ function AskDrJonathanGlobal() {
     "/ask",
     "/dr-jonathan-schutza",
     "/lp/cold-start",
+    "/lp/foot-check",
     "/guide",   // Member Edition companion pages: members return to the app's AI Coach instead
   ];
   if (excluded.some((path) => pathname.startsWith(path))) return null;
@@ -218,6 +220,7 @@ const App = ({ Router = BrowserRouter as RouterComponent }: { Router?: RouterCom
                    <Route path="/lp/take-assessment" element={<Navigate to="/lp/download" replace />} />
                     <Route path="/lp/download" element={<DownloadApp />} />
                    <Route path="/lp/cold-start" element={<ColdStart />} />
+                   <Route path="/lp/foot-check" element={<FootCheck />} />
                    {/* Assessment funnel retired - old /assessment links land on /lp/download */}
                    <Route path="/assessment" element={<Navigate to="/lp/download" replace />} />
                    <Route path="/start/*" element={<Navigate to="/lp/download" replace />} />
