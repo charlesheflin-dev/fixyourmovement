@@ -171,7 +171,7 @@ function buildBreakdownEmailHtml(answers: StoredAnswers, score: number, band: Ba
     <p style="margin:20px 0 0;text-align:center;"><a href="https://fixyourmovement.com/lp/cold-start" style="display:inline-block;background:#2563EB;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:15px;padding:14px 22px;border-radius:12px;">Start My Free Recovery Plan</a></p>
 
     <p style="margin:24px 0 0;font-size:12px;color:#64748B;line-height:1.5;">Sudden injury, numbness, or pain that wakes you at night? <a href="https://fixyourmovement.com/blog/red-flags-in-plantar-fasciitis-when-to-seek-immediate-professional-care/" style="color:#2563EB;">Get seen in person first</a>. This breakdown is general information, not a diagnosis.</p>
-    <p style="margin:16px 0 0;font-size:11px;color:#94A3B8;">You asked for this at fixyourmovement.com. Dr. Jonathan Schutza, PT, DPT · The Foot Capacity System.</p>
+    <p style="margin:16px 0 0;font-size:11px;color:#94A3B8;">You asked for this at fixyourmovement.com. Dr. Jonathan Schutza, PT, DPT &middot; The Foot Capacity System.</p>
   </div>
 </body>
 </html>`;
