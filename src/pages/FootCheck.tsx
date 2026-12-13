@@ -610,7 +610,7 @@ export default function FootCheck() {
                 )}
               </ul>
               <a className="cta" href="/lp/cold-start" onClick={() => logEvent("trial_cta_clicked")}>
-                Start your free trial <Arrow />
+                Start My Free Recovery Plan <Arrow />
               </a>
               <div className="sm">At-home program on your phone</div>
             </div>
