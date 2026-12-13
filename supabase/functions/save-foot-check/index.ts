@@ -353,7 +353,14 @@ Deno.serve(async (req) => {
         }
       }
 
-      await addToAweber(email, row.topic, row.score, band, answers);
+      // The follow-up sequence asks people to start their plan, so someone who already has
+      // an account is not added to it. (A read failure falls through to the add.)
+      const { data: existingProfile } = await supabase.from("profiles").select("id").eq("email", email).limit(1);
+      if (existingProfile && existingProfile.length > 0) {
+        console.log("[save-foot-check] already a member; AWeber sequence add skipped");
+      } else {
+        await addToAweber(email, row.topic, row.score, band, answers);
+      }
 
       const sent = await sendBreakdownEmail(email, buildBreakdownEmailHtml(answers, row.score, band));
       if (!sent) return json(req, 502, { error: "Email not sent" });

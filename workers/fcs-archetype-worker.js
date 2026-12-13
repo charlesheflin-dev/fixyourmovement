@@ -74,6 +74,28 @@ async function addFootCheckSubscriber(accessToken, accountId, email, tags, custo
   return res.status;
 }
 
+// Stops the Foot Check follow-up sequence for someone who has just started their plan
+// (called by create-trial-profile on a new account). Tags fc_started for the record, then
+// unsubscribes them from the Foot Check list ONLY: they are on the main list from sign-up.
+async function stopFootCheckSequence(accessToken, accountId, email) {
+  const sub = await findSubscriber(accessToken, accountId, FOOT_CHECK_LIST_ID, email);
+  if (!sub) return "not_on_list";
+  if (sub.status === "unsubscribed") return "already_stopped";
+  const fullUrl = sub.self_link.startsWith("http") ? sub.self_link : `https://api.aweber.com${sub.self_link}`;
+  const res = await fetch(fullUrl, {
+    method: "PATCH",
+    headers: {
+      "Authorization": `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ tags: { add: ["fc_started"], remove: [] }, status: "unsubscribed" }),
+  });
+  if (!res.ok) {
+    throw new Error(`Foot check stop failed: ${res.status}`);
+  }
+  return "stopped";
+}
+
 function determineArchetype(answers) {
   const { q1, q2, q3, q4, q5 } = answers;
 
@@ -312,6 +334,30 @@ export default {
         }
         console.log(JSON.stringify({ kind: "foot_check_add", addStatus, status, tags: tags.length }));
         return new Response(JSON.stringify({ success: true, status }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json",
+            "Access-Control-Allow-Origin": getAllowedOrigin(request),
+          },
+        });
+      }
+
+      // ── Foot check stop branch (server-only, hard-gated) ────────────────────
+      if (body.foot_check_stop === true) {
+        if ((await authState(request, env)) !== "ok") {
+          return new Response(JSON.stringify({ error: "Forbidden" }), {
+            status: 403,
+            headers: {
+              "Content-Type": "application/json",
+              "Access-Control-Allow-Origin": getAllowedOrigin(request),
+            },
+          });
+        }
+        const accessToken = await refreshAccessToken(env);
+        const accountId = await getAccountId(accessToken);
+        const result = await stopFootCheckSequence(accessToken, accountId, email);
+        console.log(JSON.stringify({ kind: "foot_check_stop", result }));
+        return new Response(JSON.stringify({ success: true, result }), {
           status: 200,
           headers: {
             "Content-Type": "application/json",
