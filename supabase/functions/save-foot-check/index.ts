@@ -70,7 +70,7 @@ const QUESTIONS = [
 ];
 // Stored value (app scale) -> label shown on the page.
 const STORED_LABEL: Record<number, string> = { 4: "None", 3: "Slight", 2: "Moderate", 1: "Extreme", 0: "Can't do" };
-const KNOWN_TOPICS = new Set(["redflags", "swelling"]);
+const KNOWN_TOPICS = new Set(["redflags", "swelling", "walking", "basics", "fixes", "heelpain"]);
 // Marks assessment_responses rows written by this function (dashboard statsPipeline excludes it).
 const BLOG_ARCHETYPE = "blog_foot_check";
 // The email action only works on a recent result, and only once per result.
