@@ -30,6 +30,23 @@ const TOPICS: Record<string, Topic> = {
     line: "Wondering if that swelling is part of plantar fasciitis?",
     echo: "You came here wondering about swelling. Here’s what your foot told us.",
   },
+  // Topics 3-6: Matt's SPEC-blog-foot-check-promos 2026-12-13, section 6. All blue.
+  walking: {
+    line: "Not sure whether to keep walking? Start here.",
+    echo: "You came here unsure whether to keep walking. Here’s where your foot stands.",
+  },
+  basics: {
+    line: "Trying to make sense of your heel pain? Start here.",
+    echo: "You came here figuring out your heel. Here’s where your foot stands.",
+  },
+  fixes: {
+    line: "Before you try another fix, check your foot.",
+    echo: "You came here looking at fixes. Here’s where your foot actually stands.",
+  },
+  heelpain: {
+    line: "Whatever’s behind your heel pain, start here.",
+    echo: "Whatever it turns out to be, here’s how your foot is working right now.",
+  },
 };
 
 // ─── The 21 FAAM ADL items: the app's exact wording and order (Onboarding.tsx FAAM_QUESTIONS). ──
