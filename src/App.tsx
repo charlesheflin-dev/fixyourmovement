@@ -37,6 +37,7 @@ const WhenToGetSeenInPerson = lazy(() => import("./pages/WhenToGetSeenInPerson")
 const Testimonials = lazy(() => import("./pages/Testimonials"));
 const ProgramsCompared = lazy(() => import("./pages/ProgramsCompared"));
 const FootCheck = lazy(() => import("./pages/FootCheck"));
+const GetStarted = lazy(() => import("./pages/GetStarted"));
 const AskDrJonathan = lazy(() => import("./components/AskDrJonathan.tsx"));
 
 function AskDrJonathanGlobal() {
@@ -221,6 +222,8 @@ const App = ({ Router = BrowserRouter as RouterComponent }: { Router?: RouterCom
                     <Route path="/lp/download" element={<DownloadApp />} />
                    <Route path="/lp/cold-start" element={<ColdStart />} />
                    <Route path="/lp/foot-check" element={<FootCheck />} />
+                   {/* Optional pay-up-front direct-buy flow (SPEC-pay-upfront-direct-buy.md). Unlinked by design. */}
+                   <Route path="/get-started" element={<GetStarted />} />
                    {/* Assessment funnel retired - old /assessment links land on /lp/download */}
                    <Route path="/assessment" element={<Navigate to="/lp/download" replace />} />
                    <Route path="/start/*" element={<Navigate to="/lp/download" replace />} />
