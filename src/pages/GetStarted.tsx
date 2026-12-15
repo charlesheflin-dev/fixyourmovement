@@ -8,33 +8,45 @@ import {
   PlanDisclosure,
   TwoLines,
   OfferCardFrame,
+  PlanHeader,
   CardDivider,
   SectionEyebrow,
+  InsetPanel,
+  FeatureIntro,
+  FeatureRows,
   BenefitChecklist,
+  PaymentSummary,
   PrimaryCta,
   ReassuranceLines,
-  DeclineLink,
   IconPlanHeader,
   IconInsetPanel,
   PriceComparison,
   CenteredNote,
+  FeaturePanel,
+  InsetNote,
+  BookCompanionPanel,
+  TitledChecklist,
 } from "@/components/checkout/OfferPieces";
-import { Ownership97Offer, Premium497Offer } from "@/components/checkout/OfferCompositions";
 
 // /get-started — OPTIONAL "pay up front" path (SPEC-pay-upfront-direct-buy.md).
 // Unlinked by design: no inbound <Link> anywhere; placement is decided later. It does NOT replace
 // the free-trial flow — it is the same production machinery with the order changed.
 //
-// It EXACTLY MIMICS /checkout's benefit wizard (Charles 2026-12-15), preceded by an email/name
-// gate that is Charles's Steps 1-2: capture the email -> create-trial-profile makes a trial account
-// (is_trial=true) and mints a one-time auto-login token (otl), which we stash in localStorage.
-// Then the identical /checkout upsell wizard runs (offer $47 -> upsell $97 -> lifetime $297/$497),
-// reusing the same OfferPieces / OfferCompositions so every plan shows its full benefits. Each
-// terminal CTA goes to the BARE Whop checkout URL (Whop cannot accept an email param). Payment
-// fires whop-webhook, which flips the now-existing profile to is_trial=false BY EMAIL MATCH; Whop
-// then redirects to /thank-you, which carries the stashed otl onto its app button -> the app
+// Two phases:
+//   1. Email/name GATE (Charles's Steps 1-2): capture email -> create-trial-profile makes a trial
+//      account (is_trial=true) and mints a one-time auto-login token (otl), stashed in localStorage.
+//   2. COMPARE-ALL-PLANS page (Charles 2026-12-15): all four plans ($47 / $97 / $297 / $497) shown
+//      at once as full benefit cards in the /checkout look, so an upfront buyer sees every option
+//      before choosing. The cards reuse /checkout's shared OfferPieces building blocks and copy;
+//      each has its own "Choose" CTA -> the BARE Whop checkout URL (Whop cannot accept an email
+//      param). NOTE: this page is NOT the /checkout upsell wizard — it is a flat comparison, so the
+//      $97/$497 bodies are composed here from the shared pieces (no Back/Decline steps). The copy is
+//      mirrored from components/checkout/OfferCompositions.tsx; keep the two in step if that changes.
+//
+// Payment fires whop-webhook, which flips the now-existing profile to is_trial=false BY EMAIL MATCH;
+// Whop then redirects to /thank-you, which carries the stashed otl onto its app button -> the app
 // consumes fcs_otl at /install (Landing.tsx) and auto-logs the paid user in, same session.
-// Checkout.tsx is untouched; this reuses its shared offer components.
+// Checkout.tsx is untouched; this reuses its shared offer components only.
 
 const CREATE_TRIAL_PROFILE_URL = "https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/create-trial-profile";
 const AWEBER_ENDPOINT = "https://www.aweber.com/scripts/addlead.pl";
@@ -51,8 +63,13 @@ const PLAN_URLS = {
 } as const;
 
 type PlanKey = keyof typeof PLAN_URLS;
-type Phase = "email" | "offer" | "upsell97" | "lifetime";
-type Monthly = "base47" | "plus97";
+type Phase = "email" | "plans";
+
+// Resilience Library line — mirrored from OfferCompositions.tsx so the $97 and $497 cards read the
+// same as /checkout.
+const LIBRARY_TITLE = "Foot Resilience Library";
+const LIBRARY_BODY =
+  "Continue building strength, mobility, and confidence beyond your initial recovery with an expanding collection of guided video resources. Included when it becomes available.";
 
 // Analytics can NEVER block navigation: any gtag failure is swallowed. Distinct getstarted_* labels
 // keep this page's funnel separate from /checkout's.
@@ -166,13 +183,8 @@ export default function GetStarted() {
   const [submitting, setSubmitting] = useState(false);
   const [provisionError, setProvisionError] = useState(false);
 
-  // Wizard state — mirrors Checkout.tsx. The $97 answer; null = not yet chosen (start, or after
-  // Back from the lifetime step). The lifetime offer is DERIVED from this on every render.
-  const [monthly, setMonthly] = useState<Monthly | null>(null);
-
   const emailValid = /\S+@\S+\.\S+/.test(email.trim());
 
-  // Reset scroll on every phase change (forward and Back). Purely visual.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [phase]);
@@ -197,7 +209,7 @@ export default function GetStarted() {
       if (provisioned.otlToken) stashOtl(provisioned.otlToken);
       track("getstarted_account_created");
       setSubmitting(false);
-      setPhase("offer");
+      setPhase("plans");
     } else {
       track("getstarted_provision_failed");
       setSubmitting(false);
@@ -209,42 +221,6 @@ export default function GetStarted() {
   function goToWhop(plan: PlanKey) {
     track("getstarted_click", `getstarted_bridge_${plan}`);
     window.location.assign(PLAN_URLS[plan]);
-  }
-
-  // Back navigation within the wizard — emits NO GA4 events (only forward choices are tracked).
-  function goBack() {
-    if (phase === "upsell97") {
-      setPhase("offer");
-    } else if (phase === "lifetime") {
-      // Clear the $97 answer so the member must re-choose; the lifetime offer is recomputed from
-      // the NEW answer on the next forward step.
-      setMonthly(null);
-      setPhase("upsell97");
-    }
-  }
-
-  function chooseUpsell97(yes: boolean) {
-    track(yes ? "getstarted_upsell_97_yes" : "getstarted_upsell_97_no");
-    setMonthly(yes ? "plus97" : "base47");
-    setPhase("lifetime");
-  }
-
-  const lifetime = monthly === "plus97"
-    ? { plan: "497life" as PlanKey }
-    : { plan: "297life" as PlanKey };
-
-  function chooseLifetime(yes: boolean) {
-    if (monthly === null) {
-      // Defensive: the lifetime step needs a $97 answer — send them back to choose.
-      setPhase("upsell97");
-      return;
-    }
-    track(yes ? "getstarted_lifetime_yes" : "getstarted_lifetime_no");
-    if (yes) {
-      goToWhop(lifetime.plan);
-    } else {
-      goToWhop(monthly === "plus97" ? "97mo" : "47mo");
-    }
   }
 
   // ── Phase 0: EMAIL + NAME GATE (Charles's Steps 1-2) ──────────────────────────
@@ -330,157 +306,197 @@ export default function GetStarted() {
     );
   }
 
-  // ── Step 1 ($47 offer) — mirrors Checkout.tsx cold-visitor branch. CTA advances to Step 2. ──
-  if (phase === "offer") {
-    return (
-      <div className="min-h-screen bg-white" style={{ fontFamily: "Inter, sans-serif" }}>
-        <FunnelShell>
-          <FunnelHero
-            eyebrow="YOUR RECOVERY PLAN"
-            title="Your Recovery Plan Starts Here."
-            body="A guided program from Dr. Jonathan Schutza to rebuild foot and ankle strength from home, about 15 minutes a day, one check-in at a time."
-          />
-          <OfferCard
-            ribbon="START YOUR RECOVERY"
-            title="Your Recovery Plan"
-            support="The full FCS program with AI support."
-            price="$47"
-            period="per month"
-            benefits={[
-              "Complete 3-phase recovery program",
-              "Daily guided exercises and video instruction",
-              "Built-in guidance for flare-ups and tougher days",
-              "Pain tracking and progress history",
-              "The AI Coach for help with your program",
-              "A plan that progresses with you",
-            ]}
-            ctaLabel="Start My Recovery for $47/month"
-            onCta={() => setPhase("upsell97")}
-            reassurance={[
-              "No long-term commitment. Secure checkout.",
-              "Cancel anytime, right inside the app.",
-            ]}
-          />
-          <HsaFsaStrip />
-          <GuaranteeCard />
-          <PlanDisclosure>
-            Includes the full FCS program and the AI Coach. Direct personal messaging with Dr. Jonathan is available through an upgraded plan.
-          </PlanDisclosure>
-        </FunnelShell>
-      </div>
-    );
-  }
-
-  // ── Step 2 ($97 ownership upsell) — mirrors Checkout.tsx. ──
-  if (phase === "upsell97") {
-    return (
-      <div className="min-h-screen bg-white" style={{ fontFamily: "Inter, sans-serif" }}>
-        <FunnelShell>
-          <button
-            type="button"
-            onClick={goBack}
-            className="-mb-3 self-start min-h-[44px] -ml-1 px-1 text-slate-500 hover:text-slate-700 text-sm font-semibold rounded-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
-          >
-            ← Back
-          </button>
-          <FunnelHero
-            eyebrow="BEFORE YOU CONTINUE, ONE MORE OPTION..."
-            title={<TwoLines first="Six Payments." second="Then It's Yours to Keep." />}
-            body="Secure lifetime access to your FCS Recovery Program, enjoy 6 months of personal communication with Dr. Jonathan, and unlock his exclusive Recovery Companion, all for just $50 more per month."
-          />
-          <Ownership97Offer
-            ctaLabel="Choose My $97 Ownership Plan"
-            onCta={() => chooseUpsell97(true)}
-            reassurance={[
-              "Secure checkout. Cancel anytime, right inside the app.",
-              "Lifetime access requires all 6 monthly payments.",
-            ]}
-            declineLabel="No thanks, I'll keep my $47/month plan."
-            onDecline={() => chooseUpsell97(false)}
-          />
-        </FunnelShell>
-      </div>
-    );
-  }
-
-  // ── Step 3, $297 branch (declined $97) — mirrors Checkout.tsx. ──
-  if (phase === "lifetime" && lifetime.plan === "297life") {
-    return (
-      <div className="min-h-screen bg-white" style={{ fontFamily: "Inter, sans-serif" }}>
-        <FunnelShell>
-          <button
-            type="button"
-            onClick={goBack}
-            className="-mb-3 self-start min-h-[44px] -ml-1 px-1 text-slate-500 hover:text-slate-700 text-sm font-semibold rounded-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
-          >
-            ← Back
-          </button>
-          <FunnelHero
-            eyebrow="YOUR LIFETIME OPTION"
-            title={<TwoLines first="Take the Pressure Off" second="Your Recovery." />}
-            body="Recovery takes time. You shouldn't feel rushed to make the most of your program before another monthly payment comes due. For $297, FCS is yours for life."
-          />
-          <OfferCardFrame ribbon="YOUR PATH TO LIFETIME ACCESS">
-            <IconPlanHeader
-              title="Your Lifetime FCS Plan"
-              support="A complete recovery program yours for life."
-              price="$297"
-              period="one time"
-            />
-            <div className="mt-5 mb-6">
-              <IconInsetPanel
-                heading={<TwoLines first="No Rush." second="No Renewals." />}
-                body="Follow your recovery program at the pace it was designed for. Keep building strength when you're feeling better. And if heel pain returns, your FCS program is ready whenever you are."
-              />
-            </div>
-            <SectionEyebrow>YOURS FOR THE LONG HAUL</SectionEyebrow>
-            <BenefitChecklist
-              items={[
-                "Complete FCS plantar fasciitis recovery program",
-                "Exercises for recovery, strength, and ongoing maintenance",
-                "Pain tracking, progress history, and the AI Coach",
-                "Lifetime access with no recurring payments",
-              ]}
-            />
-            <CardDivider />
-            <SectionEyebrow>BY MONTH 7, LIFETIME COSTS LESS.</SectionEyebrow>
-            <PriceComparison
-              left={{ label: "$47 Monthly", amount: "$329", note: "7 monthly payments" }}
-              right={{ label: "$297 Lifetime", amount: "$297", note: "One payment" }}
-              footnote="And your lifetime access continues without another subscription charge."
-            />
-            <CenteredNote>
-              As FCS expands, our pricing will increase. Secure lifetime access to the current plantar fasciitis program at today's $297 price.
-            </CenteredNote>
-            <PrimaryCta label="Choose My $297 Lifetime Plan" onClick={() => chooseLifetime(true)} />
-            <ReassuranceLines
-              lock={false}
-              lines={[
-                "One payment. Secure checkout. No recurring fees.",
-                "Includes the AI Coach, not direct personal communication with Dr. Jonathan.",
-              ]}
-            />
-            <DeclineLink label="No thanks, I'll keep my $47/month plan." onClick={() => chooseLifetime(false)} />
-          </OfferCardFrame>
-          <HsaFsaStrip />
-          <GuaranteeCard />
-        </FunnelShell>
-      </div>
-    );
-  }
-
-  // ── Step 3, $497 branch (accepted $97) — mirrors Checkout.tsx. ──
+  // ── Phase 1: COMPARE ALL PLANS — all four cards in the /checkout look, each with its own CTA. ──
   return (
     <div className="min-h-screen bg-white" style={{ fontFamily: "Inter, sans-serif" }}>
       <FunnelShell>
-        <button
-          type="button"
-          onClick={goBack}
-          className="-mb-3 self-start min-h-[44px] -ml-1 px-1 text-slate-500 hover:text-slate-700 text-sm font-semibold rounded-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
-        >
-          ← Back
-        </button>
-        <Premium497Offer onChoose={() => chooseLifetime(true)} onDecline={() => chooseLifetime(false)} />
+        <FunnelHero
+          eyebrow="CHOOSE YOUR PLAN"
+          title="Choose the Plan That Fits You."
+          body="Every plan includes the full FCS recovery program and your AI Coach. Compare them below and choose the one that's right for you."
+        />
+
+        {/* ── $47 Recovery (monthly) ── */}
+        <OfferCard
+          ribbon="MONTHLY ACCESS"
+          title="Your Recovery Plan"
+          support="The full FCS program with AI support."
+          price="$47"
+          period="per month"
+          benefits={[
+            "Complete 3-phase recovery program",
+            "Daily guided exercises and video instruction",
+            "Built-in guidance for flare-ups and tougher days",
+            "Pain tracking and progress history",
+            "The AI Coach for help with your program",
+            "A plan that progresses with you",
+          ]}
+          ctaLabel="Choose $47/month"
+          onCta={() => goToWhop("47mo")}
+          reassurance={[
+            "No long-term commitment. Secure checkout.",
+            "Cancel anytime, right inside the app.",
+          ]}
+        />
+
+        {/* ── $97 Ownership (6 payments -> lifetime) — mirrors /checkout's Ownership97Offer, no decline ── */}
+        <OfferCardFrame ribbon="YOUR PATH TO LIFETIME ACCESS">
+          <PlanHeader title="Your Ownership Plan" price="$97" period="per month" />
+          <div className="mt-5">
+            <InsetPanel
+              heading={<TwoLines first="Your Feet Change." second="FCS Responds." />}
+              body="Heel pain can return, even after you're feeling better. If it does, simply log back in and record your pain. FCS responds with exercises based on your current symptoms, building on your saved recovery history."
+            />
+          </div>
+          <CardDivider />
+          <FeatureIntro
+            eyebrow="PLUS, FOR YOUR FIRST 6 MONTHS"
+            heading={<TwoLines first="Questions?" second="Ask the Person Who Built FCS." />}
+            body="Wondering about an exercise, a recovery phase, or why the program works the way it does? Dr. Jonathan can explain the thinking behind FCS, helping you move forward with greater confidence."
+          />
+          <FeatureRows
+            rows={[
+              { icon: "message", label: "Two-way communication inside FCS" },
+              { icon: "mic", label: "Personal voice replies from Dr. Jonathan" },
+            ]}
+          />
+          <CardDivider />
+          <BookCompanionPanel closing="Included at no extra cost." />
+          <div className="mt-5">
+            <TitledChecklist items={[{ title: LIBRARY_TITLE, body: LIBRARY_BODY }]} />
+          </div>
+          <CardDivider />
+          <SectionEyebrow>YOUR OWNERSHIP BENEFITS</SectionEyebrow>
+          <BenefitChecklist
+            items={[
+              "Lifetime FCS access after 6 payments",
+              "Pain-responsive exercises whenever you need them",
+              "The AI Coach stays with you",
+              "Future FCS program updates included",
+              "Continued access to your exclusive Recovery Companion",
+              "Access to the Foot Resilience Library when available",
+            ]}
+          />
+          <PaymentSummary
+            headline="$97/month × 6"
+            total="Total investment: $582"
+            note="Then lifetime FCS access, with no more monthly fees."
+          />
+          <PrimaryCta label="Choose $97/month" onClick={() => goToWhop("97mo")} />
+          <ReassuranceLines
+            lines={[
+              "Secure checkout. Cancel anytime, right inside the app.",
+              "Lifetime access requires all 6 monthly payments.",
+            ]}
+          />
+        </OfferCardFrame>
+
+        {/* ── $297 Lifetime (one-time) — mirrors /checkout's $297 branch, no decline ── */}
+        <OfferCardFrame ribbon="ONE-TIME LIFETIME">
+          <IconPlanHeader
+            title="Your Lifetime FCS Plan"
+            support="A complete recovery program yours for life."
+            price="$297"
+            period="one time"
+          />
+          <div className="mt-5 mb-6">
+            <IconInsetPanel
+              heading={<TwoLines first="No Rush." second="No Renewals." />}
+              body="Follow your recovery program at the pace it was designed for. Keep building strength when you're feeling better. And if heel pain returns, your FCS program is ready whenever you are."
+            />
+          </div>
+          <SectionEyebrow>YOURS FOR THE LONG HAUL</SectionEyebrow>
+          <BenefitChecklist
+            items={[
+              "Complete FCS plantar fasciitis recovery program",
+              "Exercises for recovery, strength, and ongoing maintenance",
+              "Pain tracking, progress history, and the AI Coach",
+              "Lifetime access with no recurring payments",
+            ]}
+          />
+          <CardDivider />
+          <SectionEyebrow>BY MONTH 7, LIFETIME COSTS LESS.</SectionEyebrow>
+          <PriceComparison
+            left={{ label: "$47 Monthly", amount: "$329", note: "7 monthly payments" }}
+            right={{ label: "$297 Lifetime", amount: "$297", note: "One payment" }}
+            footnote="And your lifetime access continues without another subscription charge."
+          />
+          <CenteredNote>
+            As FCS expands, our pricing will increase. Secure lifetime access to the current plantar fasciitis program at today's $297 price.
+          </CenteredNote>
+          <PrimaryCta label="Choose $297 Lifetime" onClick={() => goToWhop("297life")} />
+          <ReassuranceLines
+            lock={false}
+            lines={[
+              "One payment. Secure checkout. No recurring fees.",
+              "Includes the AI Coach, not direct personal communication with Dr. Jonathan.",
+            ]}
+          />
+        </OfferCardFrame>
+
+        {/* ── $497 Premium Lifetime (one-time) — mirrors /checkout's Premium497Offer, no hero/decline ── */}
+        <OfferCardFrame ribbon="SAVE $85 ON LIFETIME ACCESS">
+          <IconPlanHeader
+            title="Premium Lifetime"
+            support="One payment. Yours for life."
+            price="$497"
+            period="one time"
+          />
+          <div className="mt-5 mb-6">
+            <PriceComparison
+              heading="Same Benefits. Lower Total Cost."
+              left={{ label: "$97 × 6", amount: "$582", note: "Ownership plan" }}
+              right={{ label: "Pay once", amount: "$497", note: "Premium Lifetime" }}
+              savings="You Save $85"
+            />
+          </div>
+          <SectionEyebrow>EVERYTHING INCLUDED</SectionEyebrow>
+          <TitledChecklist
+            items={[
+              { title: "Lifetime FCS Access", body: "Your adaptive recovery program and future updates, without ongoing monthly fees." },
+              { title: "6 Months of Personal Communication", body: "Two-way communication and personal voice replies from Dr. Jonathan." },
+              {
+                title: "Exclusive Recovery Companion",
+                body: "Dr. Jonathan's Member Edition ebook, 10 written appointments, 15 companion videos, and the bonus Return to Barefoot series.",
+              },
+              { title: LIBRARY_TITLE, body: LIBRARY_BODY },
+              { title: "Your AI Coach", body: "Continued guidance inside FCS, with your saved recovery history." },
+            ]}
+          />
+          <CardDivider />
+          <FeaturePanel
+            eyebrow="AN EARLY-ADOPTER BENEFIT"
+            heading="Help Shape What's Next."
+            paragraphs={[
+              "Your FCS program focuses on plantar fasciitis recovery. Our upcoming Foot Resilience Library will take you beyond Phase 3, with resources designed to maintain strength, build resilience, and help you stay active doing the things you love.",
+              "You'll be among the first invited to explore it, share your experiences, and help shape what we build. Your lifetime access to the new library is included at no additional charge.",
+            ]}
+            checks={[
+              "Early previews and opportunities to share your ideas",
+              "Grandfathered Foot Resilience Library access at no additional charge",
+            ]}
+          />
+          <InsetNote>
+            Premium Lifetime pricing will start at $697 when the Foot Resilience Library launches. As an early member, your $497 purchase includes the library at no additional charge.
+          </InsetNote>
+          <PrimaryCta label="Choose $497 Premium Lifetime" onClick={() => goToWhop("497life")} />
+          <ReassuranceLines
+            lock={false}
+            lines={[
+              "One secure payment. No monthly fees.",
+              "Direct communication with Dr. Jonathan lasts 6 months.",
+            ]}
+          />
+        </OfferCardFrame>
+
+        <HsaFsaStrip />
+        <GuaranteeCard />
+        <PlanDisclosure>
+          Direct communication with Dr. Jonathan is available for the first 6 months on the $97 Ownership and $497 Premium Lifetime plans and is limited to program-related guidance. The $47 and $297 plans include the AI Coach, not direct personal messaging.
+        </PlanDisclosure>
+        <PlanDisclosure>
+          Lifetime access on the $97 Ownership plan requires all six monthly payments. If you cancel before completing ownership, in-app access to FCS and its exclusive member resources, including the Member Edition ebook, ends when your paid access expires.
+        </PlanDisclosure>
       </FunnelShell>
     </div>
   );
