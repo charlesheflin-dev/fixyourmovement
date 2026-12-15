@@ -26,14 +26,16 @@ export function isDesktopLayout(): boolean {
   }
 }
 
-// Play button drawn over every walkthrough thumbnail (Charles 2026-12-09): a white circle with a
-// ring that pulses outward so the thumbnail reads as a video to tap. The pulse is hidden when the
-// visitor has reduced motion set. `className` positions and sizes it; `icon` is the triangle size.
+// Play button drawn over every walkthrough thumbnail: a white circle with a blue triangle and a
+// faster DOUBLE flash ring (white, then an offset blue ring — Charles 2026-12-15) so it reads as a
+// video and pulls taps. The flash is hidden for reduced-motion visitors; the static button stays.
+// `className` positions and sizes it; `icon` is the triangle size.
 export function VideoPlayBadge({ className, icon }: { className: string; icon: number }) {
   return (
     <span aria-hidden="true" className={className}>
-      <span className="absolute inset-0 rounded-full bg-white/80 animate-ping [animation-duration:1.5s] motion-reduce:hidden" />
-      <span className="relative w-full h-full rounded-full bg-white/95 shadow-lg flex items-center justify-center">
+      <span className="absolute inset-0 rounded-full bg-white animate-ping [animation-duration:1.1s] motion-reduce:hidden" />
+      <span className="absolute inset-0 rounded-full bg-blue-500/60 animate-ping [animation-duration:1.1s] [animation-delay:0.55s] motion-reduce:hidden" />
+      <span className="relative w-full h-full rounded-full bg-white shadow-lg ring-2 ring-blue-500/40 flex items-center justify-center">
         <svg width={icon} height={icon} viewBox="0 0 24 24" fill="#2563EB"><path d="M8 5v14l11-7z" /></svg>
       </span>
     </span>
