@@ -1,8 +1,51 @@
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, CheckCircle } from "lucide-react";
+import { installUrlWithTracking } from "@/lib/installTracking";
+
+const APP_URL = "https://app.fixyourmovement.com/";
+const INSTALL_URL = "https://app.fixyourmovement.com/install";
+
+// Direct-buy (SPEC-pay-upfront-direct-buy.md): /get-started stashes a one-time auto-login token
+// (fcs_otl) before the Whop round-trip. If it is present and fresh when the buyer lands here,
+// carry it onto the app button so they land already signed in (consumed at /install by the app's
+// Landing.tsx). Absent -> the page is unchanged (bare app URL, for the logged-in trial-finisher
+// who already has a session). Single-use: cleared on read; ~1h TTL.
+const PENDING_OTL_KEY = "fcs_pending_otl";
+const OTL_MAX_AGE_MS = 60 * 60 * 1000;
+
+function getCookie(name: string): string | null {
+    const match = document.cookie.split("; ").find((row) => row.startsWith(name + "="));
+    return match ? decodeURIComponent(match.split("=")[1]) : null;
+}
+
+function readFreshOtl(): string | null {
+    try {
+        const raw = localStorage.getItem(PENDING_OTL_KEY);
+        if (!raw) return null;
+        localStorage.removeItem(PENDING_OTL_KEY); // single-use: clear on read
+        const parsed = JSON.parse(raw) as { token?: unknown; ts?: unknown };
+        if (typeof parsed?.token !== "string" || !parsed.token || typeof parsed.ts !== "number") return null;
+        const age = Date.now() - parsed.ts;
+        if (age < 0 || age >= OTL_MAX_AGE_MS) return null;
+        return parsed.token;
+    } catch {
+        return null;
+    }
+}
 
 const ThankYou = () => {
+    // Default = the bare app URL (unchanged behavior). A fresh stashed otl upgrades it to the
+    // /install auto-login handoff for a direct-buyer, after mount only.
+    const [appHref, setAppHref] = useState<string>(APP_URL);
+
+    useEffect(() => {
+        const token = readFreshOtl();
+        if (!token) return;
+        setAppHref(installUrlWithTracking(INSTALL_URL, { anon: getCookie("fcs_anon"), src: "session", otl: token }));
+    }, []);
+
     return (
         <div className="min-h-screen bg-background">
             <header className="fixed top-0 left-0 right-0 z-50 bg-background/90 backdrop-blur-md border-b border-border">
@@ -59,7 +102,7 @@ const ThankYou = () => {
                             </p>
                         </div>
                         <a
-                            href="https://app.fixyourmovement.com/"
+                            href={appHref}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="block"
