@@ -67,6 +67,19 @@ export const PERMISSION_LINE = "Selected examples shared with permission; indivi
 
 export const TESTIMONIALS: Testimonial[] = [
   // ── App members (newest / strongest long stories first) ──
+  // SUBMITTED — review screenshot supplied by Charles 2026-12-14 ("Becky Yuska", 5 stars, written 2026-12-14,
+  // "4 months after purchase"). Verified live: lifetime member (is_lifetime true, legacy $397 plan, paid
+  // 2026-07-16), Phase 2, 99 submitted log-days. First on purpose (Charles 2026-12-14: "deserves a top spot"):
+  // leads the preview on /results, /lp/download, /lp/cold-start and the /testimonials wall, ahead of Sandee F.
+  {
+    id: "becky-yuska",
+    name: "Becky Yuska",
+    source: "app_member",
+    origin: "submitted",
+    quote:
+      "This program has changed my daily life. When I started FCS, my pain was an 8/10, and before I found the program it had been a 10/10. I even did my exercises in the Denver airport and on the plane to Hawaii! That trip set me back, but I kept plugging away with the program. Four months later, I went to Italy and walked 15,000 to 20,000 steps a day for 12 days. I was worried I would slow the group down, but I didn't. My pain is now a manageable 2–3, and I can actually work out again. It's hard, consistent work, but totally worth it!",
+    meta: "Written December 14, 2026 · 4 months after purchase",
+  },
   // SUBMITTED — in-app review screenshot supplied by Charles 2026-11-24 ("Sandee F.", 5 stars, written
   // 2026-11-23). Verified live: paying member (is_trial false), Phase 3, 88 submitted log-days since 2026-08-09.
   // First on purpose (Charles 2026-11-24): leads the preview on /results (under the offer CTA), /lp/download,
