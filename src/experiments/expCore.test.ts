@@ -15,8 +15,8 @@ import {
 } from "../../functions/_lib/expCore.js";
 import { EXPERIMENTS_BY_PATH, EXPERIMENT_PREFIXES } from "../../functions/_data/experiments.js";
 
-// 2026-12-09: both headline tests closed. dl-hero-01 is off; cold-start runs cs-video-01 (thumbnail test).
-describe("registry (functions/_data/experiments.js) — download OFF, cold-start runs cs-video-01", () => {
+// 2026-12-15: both headline tests closed. dl-hero-01 is off; cold-start runs cs-video-02 (thumbnail test).
+describe("registry (functions/_data/experiments.js) — download OFF, cold-start runs cs-video-02", () => {
   it.each([
     "/lp/download",
     "/lp/take-assessment",
@@ -27,10 +27,10 @@ describe("registry (functions/_data/experiments.js) — download OFF, cold-start
     expect(findRunningExperiment(path, EXPERIMENTS_BY_PATH, EXPERIMENT_PREFIXES)).toBeNull();
   });
 
-  it("real registry: /lp/cold-start → running experiment cs-video-01", () => {
+  it("real registry: /lp/cold-start → running experiment cs-video-02", () => {
     const e = findRunningExperiment("/lp/cold-start", EXPERIMENTS_BY_PATH, EXPERIMENT_PREFIXES);
     expect(e).not.toBeNull();
-    expect(e!.experiment).toBe("cs-video-01");
+    expect(e!.experiment).toBe("cs-video-02");
   });
 
   it("every entry is structurally valid; download is off, cold-start is running", () => {
@@ -47,7 +47,7 @@ describe("registry (functions/_data/experiments.js) — download OFF, cold-start
     expect(EXPERIMENTS_BY_PATH["/lp/take-assessment"]).toBe(EXPERIMENTS_BY_PATH["/lp/download"]);
     expect(EXPERIMENTS_BY_PATH["/lp/newsletter"]).toBe(EXPERIMENTS_BY_PATH["/lp/download"]);
     expect(EXPERIMENT_PREFIXES[0][1]).toBe(EXPERIMENTS_BY_PATH["/lp/download"]);
-    expect(EXPERIMENTS_BY_PATH["/lp/cold-start"].experiment).toBe("cs-video-01");
+    expect(EXPERIMENTS_BY_PATH["/lp/cold-start"].experiment).toBe("cs-video-02");
   });
 });
 

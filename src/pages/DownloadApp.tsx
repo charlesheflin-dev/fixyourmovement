@@ -246,7 +246,7 @@ export default function DownloadApp() {
   const hero = downloadHero(variantFor(DL_HERO_EXPERIMENT));
 
   // App walkthrough video (Matt's spec 2026-12-08). No thumbnail test on this page: always
-  // Thumbnail A (the `control` entry), which becomes cold-start's winner once cs-video-01 is decided.
+  // Thumbnail A (the `control` entry), cold-start's winner from cs-video-01; cs-video-02 now tests A vs C.
   const thumb = videoThumb(null);
   const [videoOpen, setVideoOpen] = useState(false);
   const videoPlayLogged = useRef(false);

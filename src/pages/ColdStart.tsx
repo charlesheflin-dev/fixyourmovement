@@ -325,7 +325,7 @@ export default function ColdStart() {
   // cs-hero-01 closed 2026-12-09 (tie, champion kept): variantFor() is null, so everyone gets control.
   const hero = coldStartHero(variantFor(CS_HERO_EXPERIMENT));
 
-  // App walkthrough video (Matt's spec 2026-12-08). Thumbnail by cs-video-01 arm: control = A, b = B.
+  // App walkthrough video (Matt's spec 2026-12-08). Thumbnail by cs-video-02 arm: control = A, b = C.
   const thumb = videoThumb(variantFor(CS_VIDEO_EXPERIMENT));
   const [videoOpen, setVideoOpen] = useState(false);
   const videoPlayLogged = useRef(false);

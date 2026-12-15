@@ -47,10 +47,10 @@ function makeContext(path: string, headers: Record<string, string> = {}, method 
   return { context: { request, next: nextFn }, nextFn, seen };
 }
 
-// 2026-12-09: dl-hero-01 is off (download paths pass straight through); cold-start runs cs-video-01.
-describe("_middleware.js with the REAL registry (download off, cold-start runs cs-video-01)", () => {
+// 2026-12-15: dl-hero-01 is off (download paths pass straight through); cold-start runs cs-video-02.
+describe("_middleware.js with the REAL registry (download off, cold-start runs cs-video-02)", () => {
   it.each([
-    ["/lp/cold-start", "cs-video-01"],
+    ["/lp/cold-start", "cs-video-02"],
   ])("%s: assigns %s — injects script, sets cookie, private no-store", async (path, id) => {
     const { context } = makeContext(path);
     const res = await onRequest(context);
