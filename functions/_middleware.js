@@ -24,6 +24,32 @@ if (!isSubdirPage && url.pathname.length > 1 && url.pathname.endsWith("/")) {
 }
 
 /*
+SHORT-LINK RESOLVER  (/r/<code>  ->  302 to the stored target URL)
+
+Codes are minted by the app (short_links table, migration 105) so a Day-8 DM can carry
+fixyourmovement.com/r/<code> instead of a raw /results/<uuid> URL. Strictly /r/<code>, so it can
+never shadow a real route; an unknown code falls through to the normal flow (404). The lookup goes
+through the PUBLIC resolve-link edge function, so no Supabase key lives on the website.
+*/
+
+const shortMatch = url.pathname.match(/^\/r\/([0-9a-z]{3,16})$/i)
+if (shortMatch) {
+  try {
+    const resp = await fetch(
+      `https://zsdmnapwxlimktqrnmii.supabase.co/functions/v1/resolve-link?code=${encodeURIComponent(shortMatch[1].toLowerCase())}`
+    )
+    if (resp.ok) {
+      const data = await resp.json()
+      if (data && typeof data.url === "string" && data.url) {
+        return Response.redirect(data.url, 302)
+      }
+    }
+  } catch (_) {
+    // Any lookup failure -> fall through to the normal flow (which will 404 an unknown /r/ path).
+  }
+}
+
+/*
 LOG AI CRAWLERS
 
 */
