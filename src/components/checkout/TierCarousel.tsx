@@ -380,7 +380,8 @@ export function TierCarousel({ onSelect }: { onSelect: (plan: PlanKey) => void }
 
   return (
     <div role="region" aria-roledescription="carousel" aria-label="Membership plans">
-      <div className="relative mx-auto max-w-sm">
+      {/* Fills the FunnelShell content column (max-w-[600px]) on tablet/desktop; mobile stays viewport-width. */}
+      <div className="relative mx-auto max-w-[540px]">
         {CARD_META.map((meta, i) => (
           <div
             key={meta.key}
