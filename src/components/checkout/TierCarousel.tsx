@@ -64,7 +64,7 @@ function CtaButton({ label, solid, onClick }: { label: string; solid: boolean; o
       className={cn(
         "mt-5 flex w-full min-h-[52px] items-center justify-center rounded-xl px-3 py-3 text-center text-[15px] font-bold leading-snug transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 focus-visible:ring-offset-2",
         solid
-          ? "bg-blue-600 text-white hover:bg-blue-700"
+          ? "bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-sm shadow-blue-900/25 hover:from-blue-700 hover:to-blue-600"
           : "border-2 border-blue-600 bg-white text-blue-600 hover:bg-blue-50",
       )}
     >
@@ -150,9 +150,9 @@ function LifetimeCard({ onSelect }: { onSelect: (plan: PlanKey) => void }) {
   return (
     <div className="flex h-full flex-col rounded-2xl border-2 border-slate-200 bg-white p-5 max-[359px]:p-4 shadow-sm">
       <div className="text-center">
-        <p className="text-[40px] max-[359px]:text-[34px] font-extrabold leading-none tracking-tight text-blue-600">$297</p>
+        <p className="text-[46px] max-[359px]:text-[38px] font-extrabold leading-none tracking-tight text-blue-600">$297</p>
         <p className="mt-1.5 text-[13px] leading-tight text-slate-500">one time</p>
-        <p className="mt-2 text-[18px] font-bold leading-tight text-slate-900">Lifetime Plan</p>
+        <p className="mt-2 text-[19px] font-extrabold leading-tight text-slate-900">Lifetime Plan</p>
       </div>
       <p className="mt-3 rounded-lg bg-blue-50 px-3 py-2 text-center text-[13px] font-bold leading-snug text-blue-900">
         One payment. FCS for life.
@@ -245,14 +245,18 @@ function PremiumCard({ config, onSelect }: { config: PremiumConfig; onSelect: (p
   return (
     <div className="flex h-full flex-col rounded-2xl border-2 border-blue-500 bg-white p-5 max-[359px]:p-4 shadow-sm">
       <div className="text-center">
-        <p className="text-[40px] max-[359px]:text-[34px] font-extrabold leading-none tracking-tight text-blue-600">
+        <p className="text-[46px] max-[359px]:text-[38px] font-extrabold leading-none tracking-tight text-blue-600">
           {config.price}
         </p>
         <p className="mt-1.5 text-[13px] leading-tight text-slate-500">{config.subprice}</p>
-        <p className="mt-2 text-[18px] font-bold leading-tight text-slate-900">{config.title}</p>
+        <p className="mt-2 px-6 text-[19px] max-[359px]:px-8 max-[359px]:text-[16px] font-extrabold leading-tight text-slate-900">
+          {config.title}
+        </p>
       </div>
 
-      <div className="mt-3 rounded-xl bg-blue-600 px-3.5 py-2.5 text-center text-white">{config.banner}</div>
+      <div className="mt-3 rounded-xl bg-gradient-to-r from-blue-700 to-blue-500 px-3.5 py-2.5 text-center text-white shadow-sm shadow-blue-900/20">
+        {config.banner}
+      </div>
 
       <div className="mt-4">
         <BenefitList items={PREMIUM_BENEFITS} />

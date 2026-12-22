@@ -9,16 +9,34 @@ import balanceIcon from "@/assets/comeback-balance.webp";
 // art + copy so the premium cards and the full explainer never drift:
 //   - ComebackExplainer  → the full-length section under the "Two Reasons to Go Premium" banner.
 //   - ComebackCardPanel  → the compact "INTRODUCING THE" panel inside the $97 and $497 carousel cards.
-// The four badge images (running + 3 pillars) are the EXACT supplied brand art, cropped and circle-masked
-// from FCS Comeback Program Infographic.webp — never redrawn. Surrounding copy is native HTML text for
-// mobile legibility. No "12-week", launch date, or guaranteed-outcome claim appears anywhere here: the
-// program is upcoming and included with the two premium plans when launched, at no additional charge.
+// Approach = recreated graphics + real HTML text: the four badge images (running + 3 pillars) are the EXACT
+// supplied brand art (cropped + circle-masked, never redrawn); the pale-blue gradient, the wave band, and
+// the dark-blue tagline ribbon are recreated as CSS + SVG so they stay crisp and responsive; all copy is
+// native HTML text for mobile legibility. No "12-week", launch date, or guaranteed-outcome claim appears
+// anywhere here: the program is upcoming and included with the two premium plans when launched, at no
+// additional charge.
 
 const PILLARS = [
   { icon: strengthIcon, label: "STRENGTH" },
   { icon: mobilityIcon, label: "MOBILITY" },
   { icon: balanceIcon, label: "BALANCE" },
 ] as const;
+
+// Recreated wave band (SVG) — the signature light-blue swoosh behind the pillars, rebuilt as vector so it
+// scales to any width without pixelating. Colour comes from the `text-*` class on the element.
+function Wave({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 400 70"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className={cn("pointer-events-none absolute inset-x-0 bottom-0 w-full", className)}
+    >
+      <path d="M0,42 C70,14 150,58 230,36 C300,17 360,46 400,32 L400,70 L0,70 Z" fill="currentColor" opacity="0.4" />
+      <path d="M0,54 C90,30 170,66 260,47 C320,34 372,55 400,46 L400,70 L0,70 Z" fill="currentColor" opacity="0.75" />
+    </svg>
+  );
+}
 
 // The three pillar badges with their labels. `size` tunes the badge diameter for the compact card panel
 // (sm) vs the full explainer (md). Labels are decorative repeats of the badge meaning, so the badge image
@@ -29,7 +47,7 @@ function PillarRow({ size }: { size: "sm" | "md" }) {
     <ul className="flex items-start justify-center gap-2 max-[359px]:gap-1.5">
       {PILLARS.map((p) => (
         <li key={p.label} className="flex flex-1 flex-col items-center gap-1.5">
-          <img src={p.icon} alt="" aria-hidden="true" className={cn(dim, "object-contain")} />
+          <img src={p.icon} alt="" aria-hidden="true" className={cn(dim, "object-contain drop-shadow-sm")} />
           <span className="rounded-full bg-white px-2.5 py-1 text-[12px] max-[359px]:px-2 max-[359px]:text-[11px] font-bold tracking-[0.04em] text-slate-900 shadow-sm">
             {p.label}
           </span>
@@ -43,7 +61,7 @@ function TaglineRibbon({ className }: { className?: string }) {
   return (
     <p
       className={cn(
-        "mx-auto w-fit max-w-full rounded-full bg-blue-800 px-5 py-2 text-center font-bold italic leading-snug text-white",
+        "mx-auto w-fit max-w-full rounded-full bg-gradient-to-r from-blue-800 to-blue-600 px-5 py-2 text-center font-bold italic leading-snug text-white shadow-sm shadow-blue-900/25",
         className,
       )}
     >
@@ -56,18 +74,21 @@ function TaglineRibbon({ className }: { className?: string }) {
 // bonus box, while staying a native element of the white pricing card.
 export function ComebackCardPanel() {
   return (
-    <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 max-[359px]:p-3">
+    <div className="relative overflow-hidden rounded-xl border border-blue-200 bg-gradient-to-b from-blue-50 to-white p-4 max-[359px]:p-3">
       <p className="text-center text-[11px] font-bold uppercase tracking-[0.14em] text-blue-600">Introducing the</p>
-      <p className="mt-0.5 text-center text-[20px] max-[359px]:text-[18px] font-extrabold leading-tight tracking-tight text-slate-900">
+      <p className="mt-0.5 text-center text-[21px] max-[359px]:text-[19px] font-extrabold italic leading-tight tracking-tight text-slate-900">
         FCS Comeback Program
       </p>
       <p className="mt-1 text-center text-[12.5px] leading-snug text-slate-600">
         Your next chapter after plantar fasciitis recovery.
       </p>
-      <div className="mt-3">
-        <PillarRow size="sm" />
+      <div className="relative mt-3 pb-1">
+        <Wave className="h-14 text-blue-200/70" />
+        <div className="relative">
+          <PillarRow size="sm" />
+          <TaglineRibbon className="mt-3.5 px-4 py-1.5 text-[13px]" />
+        </div>
       </div>
-      <TaglineRibbon className="mt-3.5 px-4 py-1.5 text-[13px]" />
     </div>
   );
 }
@@ -87,15 +108,15 @@ const EXPLAINER_BULLETS: { bold: string; rest: string }[] = [
 // order on mobile; the tall reference graphic is rebuilt as native text plus the supplied badge art.
 export function ComebackExplainer() {
   return (
-    <section className="mt-5 rounded-2xl border-2 border-blue-100 bg-blue-50/70 px-4 py-6 sm:px-6">
+    <section className="relative mt-5 overflow-hidden rounded-2xl border-2 border-blue-200 bg-gradient-to-b from-blue-50 to-white px-4 py-6 sm:px-6">
       <p className="text-center text-[11px] sm:text-xs font-bold uppercase tracking-[0.1em] text-blue-600">
         Included with Premium Ownership and Premium Lifetime
       </p>
-      <h3 className="mt-1 text-center text-[24px] sm:text-[30px] font-extrabold leading-tight tracking-tight text-slate-900">
+      <h3 className="mt-1 text-center text-[24px] sm:text-[30px] font-extrabold italic leading-tight tracking-tight text-slate-900">
         The FCS Comeback Program
       </h3>
 
-      <img src={runningIcon} alt="" aria-hidden="true" className="mx-auto mt-4 h-24 w-24 object-contain" />
+      <img src={runningIcon} alt="" aria-hidden="true" className="mx-auto mt-4 h-24 w-24 object-contain drop-shadow" />
 
       <p className="mx-auto mt-4 max-w-[34rem] text-[15px] leading-relaxed text-slate-700">
         Plantar fasciitis may have slowed you down. The FCS Comeback Program is what comes next: progressive
@@ -103,11 +124,13 @@ export function ComebackExplainer() {
         move, and get back to the activities you've been missing.
       </p>
 
-      <div className="mt-5">
-        <PillarRow size="md" />
+      <div className="relative mt-5 pb-2">
+        <Wave className="h-16 text-blue-200/70" />
+        <div className="relative">
+          <PillarRow size="md" />
+          <TaglineRibbon className="mt-5 px-5 py-2 text-[15px] sm:text-[16px]" />
+        </div>
       </div>
-
-      <TaglineRibbon className="mt-5 px-5 py-2 text-[15px] sm:text-[16px]" />
 
       <ul className="mt-5 space-y-3">
         {EXPLAINER_BULLETS.map((b) => (

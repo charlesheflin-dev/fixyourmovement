@@ -132,8 +132,8 @@ export function TierComparison() {
         />
       </div>
 
-      {/* Two Reasons to Go Premium — solid-blue banner (before the Comeback explainer) */}
-      <div className="mt-5 rounded-2xl bg-blue-600 px-4 py-4 text-white">
+      {/* Two Reasons to Go Premium — gradient banner (before the Comeback explainer) */}
+      <div className="mt-5 rounded-2xl bg-gradient-to-r from-blue-700 to-blue-500 px-4 py-4 text-white shadow-sm shadow-blue-900/20">
         <div className="flex items-center gap-3">
           <MessagesSquare className="h-8 w-8 shrink-0" strokeWidth={2} aria-hidden="true" />
           <p className="text-[16px] sm:text-[17px] font-extrabold italic leading-tight">Two Reasons to Go Premium</p>
