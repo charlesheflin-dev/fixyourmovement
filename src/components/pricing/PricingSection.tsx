@@ -24,16 +24,17 @@ function Panel({ children }: { children: ReactNode }) {
 
 const YOURS = "Yours to come back to, anytime your feet need it.";
 
-// $97 + $497 only (FCS_Member_Edition_Implementation_v1.0, Charles 2026-12-09). Library keeps the
-// "Foot Resilience Library" name used on the /checkout $497 screen; "when it becomes available" marks it future.
+// $97 + $497 only (FCS_Member_Edition_Implementation_v1.0, Charles 2026-12-09). Second extra is the FCS
+// Comeback Program (renamed 2026-12-22 from the retired "Foot Resilience Library" to match the new
+// /checkout); "when launched" marks it future (upcoming, not available now).
 const PREMIUM_EXTRAS = [
   {
     title: "Exclusive Recovery Companion",
     body: "Member Edition ebook, 10 written appointments, 15 companion videos and the bonus Return to Barefoot series.",
   },
   {
-    title: "Foot Resilience Library",
-    body: "Continue building strength, mobility, and confidence beyond your initial recovery with an expanding collection of guided video resources. Included when it becomes available.",
+    title: "The FCS Comeback Program",
+    body: "Your next step after plantar fasciitis recovery: progressive strength, mobility, and balance programming to rebuild confidence in how you move. Included at no additional charge when launched.",
   },
 ];
 
@@ -143,7 +144,7 @@ export default function PricingSection() {
         Lifetime access under the Ownership Plan requires all six monthly payments. If you cancel before completing ownership, in-app access to FCS and its exclusive member resources, including the Member Edition ebook, ends when your paid access expires.
       </PlanDisclosure>
       <PlanDisclosure>
-        The Foot Resilience Library is included with qualifying memberships when it becomes available.
+        The FCS Comeback Program is an upcoming program included with the $97 and $497 plans at no additional charge when launched.
       </PlanDisclosure>
 
       {/* 4d. Member Edition book bonus: once, below the cards, above HSA/FSA. No link or button. */}
