@@ -3,6 +3,8 @@ import { Activity, ClipboardCheck, HeartPulse, ShieldCheck, Stethoscope, Trendin
 import logo from "@/assets/logo.png";
 import { BenefitChecklist, SectionEyebrow } from "@/components/checkout/OfferPieces";
 import PricingSection from "@/components/pricing/PricingSection";
+import { TierComparison } from "@/components/checkout/TierComparison";
+import { ComebackExplainer } from "@/components/checkout/Comeback";
 import { RED_FLAG_INTRO } from "@/lib/redFlags";
 
 // Public explainer + plans page. 2026-11-19 rewrite to Matt's approved spec "Don't Buy It Yet. Try It
@@ -160,6 +162,12 @@ export default function FootCapacitySystem() {
           <BenefitChecklist items={TRY_FREE} />
           <p className="mt-4 text-slate-600 text-[15px] italic leading-snug">Every plan includes all of the above.</p>
         </Panel>
+
+        {/* 3b. New /checkout look (2026-12-22): the four-tier comparison + Three Reasons to Go Premium,
+            then the FCS Comeback Program explainer. Both are no-buy (reused from /checkout) — this page
+            stays try-it-first; the only purchase path is the in-app pay gate. */}
+        <TierComparison />
+        <ComebackExplainer />
 
         {/* 4 + 5. Prices + HSA/FSA box — shared with the landing-page pricing modal */}
         <PricingSection />

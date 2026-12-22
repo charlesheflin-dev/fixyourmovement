@@ -24,9 +24,9 @@ describe("PricingSection", () => {
 
 describe("Member Edition book bonus (2026-12-09)", () => {
   const count = (s: string) => html.split(s).length - 1;
-  it("only the $97 and $497 cards carry the book and library rows", () => {
+  it("only the $97 and $497 cards carry the book and Comeback Program rows", () => {
     expect(count("Exclusive Recovery Companion")).toBe(2);
-    expect(count(">Foot Resilience Library<")).toBe(2);
+    expect(count(">The FCS Comeback Program<")).toBe(2);
     const p297 = html.slice(html.indexOf(">Lifetime<"), html.indexOf(">Premium Lifetime<"));
     expect(p297).not.toContain("Recovery Companion");
     const p47 = html.slice(html.indexOf(">Recovery Plan<"), html.indexOf(">Ownership Plan<"));
