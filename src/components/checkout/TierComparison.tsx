@@ -84,6 +84,23 @@ function GroupHeader({ icon: Icon, label }: { icon: LucideIcon; label: string })
   );
 }
 
+// The three premium benefits for the "Three Reasons to Go Premium" callout (approved amendment 2026-12-22,
+// copy verbatim). The Comeback line keeps "when launched" (it is upcoming, not available now).
+const PREMIUM_REASONS: { title: string; body: string }[] = [
+  {
+    title: "Personal access to Dr. Jonathan.",
+    body: "6 months of direct, two-way messaging and personal voice replies.",
+  },
+  {
+    title: "The FCS Comeback Program.",
+    body: "Your next step after plantar fasciitis recovery, with progressive strength, mobility, and balance programming. Included at no extra cost when launched.",
+  },
+  {
+    title: "Your Personal Recovery Companion.",
+    body: "Exclusive Member Edition ebook, 10 written appointments, 15 companion videos, and the Return to Barefoot series.",
+  },
+];
+
 export function TierComparison() {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white px-4 py-6 shadow-sm sm:px-6">
@@ -132,17 +149,28 @@ export function TierComparison() {
         />
       </div>
 
-      {/* Two Reasons to Go Premium — gradient banner (before the Comeback explainer) */}
-      <div className="mt-5 rounded-2xl bg-gradient-to-r from-blue-700 to-blue-500 px-4 py-4 text-white shadow-sm shadow-blue-900/20">
+      {/* Three Reasons to Go Premium — gradient callout (before the Comeback explainer) */}
+      <div className="mt-5 rounded-2xl bg-gradient-to-br from-blue-700 to-blue-500 px-5 py-5 sm:px-6 sm:py-6 text-white shadow-sm shadow-blue-900/20">
         <div className="flex items-center gap-3">
           <MessagesSquare className="h-8 w-8 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <p className="text-[16px] sm:text-[17px] font-extrabold italic leading-tight">Two Reasons to Go Premium</p>
+          <h3 className="text-[20px] sm:text-[22px] font-extrabold leading-tight tracking-tight">Three Reasons to Go Premium</h3>
         </div>
-        <p className="mt-2 text-[13px] sm:text-[13.5px] leading-snug">
-          6 months of direct messages and personal voice replies from Dr. Jonathan, plus the FCS Comeback
-          Program for strength, mobility, and balance.
-        </p>
-        <p className="mt-1.5 text-[13px] sm:text-[13.5px] font-bold">Included with $97 and $497 plans.</p>
+        <ul className="mt-4 space-y-4">
+          {PREMIUM_REASONS.map((r) => (
+            <li key={r.title} className="grid grid-cols-[22px_minmax(0,1fr)] items-start gap-x-3">
+              <Check className="mt-0.5 h-5 w-5 shrink-0 text-white" strokeWidth={3} aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[15px] sm:text-[16px] font-bold leading-snug">{r.title}</p>
+                <p className="mt-0.5 text-[14px] sm:text-[14.5px] leading-relaxed text-blue-50">{r.body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 border-t border-white/25 pt-3">
+          <p className="text-center text-[14px] sm:text-[14.5px] font-semibold leading-snug">
+            All three benefits included with the $97 and $497 premium plans.
+          </p>
+        </div>
       </div>
     </section>
   );
