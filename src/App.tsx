@@ -26,6 +26,7 @@ const EmailConfirmation = lazy(() => import("./pages/EmailConfirmation"));
 const DownloadApp = lazy(() => import("./pages/DownloadApp"));
 const Unsubscribed = lazy(() => import("./pages/Unsubscribed"));
 const Checkout = lazy(() => import("./pages/Checkout"));
+const CheckoutLegacy = lazy(() => import("./pages/CheckoutLegacy")); // ARCHIVED pre-redesign /checkout, served at /checkout-legacy
 const Upgrade = lazy(() => import("./pages/Upgrade"));
 const Results = lazy(() => import("./pages/Results"));
 const AskDrJonathanPage = lazy(() => import("./pages/AskDrJonathan"));
@@ -229,6 +230,7 @@ const App = ({ Router = BrowserRouter as RouterComponent }: { Router?: RouterCom
                    <Route path="/start/*" element={<Navigate to="/lp/download" replace />} />
                    <Route path="/unsubscribed" element={<Unsubscribed />} />
                    <Route path="/checkout" element={<Checkout />} />
+                   <Route path="/checkout-legacy" element={<CheckoutLegacy />} />
                    <Route path="/upgrade" element={<Upgrade />} />
                    <Route path="/survey/:userId" element={<SurveyRedirect />} />
                    <Route path="/survey" element={<SurveyRedirect />} />
