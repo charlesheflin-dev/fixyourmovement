@@ -8,13 +8,15 @@ import {
   PlanDisclosure,
 } from "@/components/checkout/OfferPieces";
 import { TierComparison } from "@/components/checkout/TierComparison";
+import { ComebackExplainer } from "@/components/checkout/Comeback";
 import { TierCarousel, type PlanKey } from "@/components/checkout/TierCarousel";
 
-// /checkout — single-view chooser (locked redesign 2026-12-21, replaces the old 3-step upsell wizard).
-//   TOP: a compact at-a-glance overview of all four tiers (TierComparison).
-//   BELOW: a two-card comparison carousel (TierCarousel) — Card 1 $47 vs $97, Card 2 $297 vs $497 —
-//          each tier's CTA routes straight to its Whop plan via goToWhop.
-// Plans: $47/mo + $297 lifetime = NO doctor messaging; $97/mo + $497 lifetime = messaging.
+// /checkout — single-view chooser (FCS Plans & Pricing spec, 2026-12-22; replaces the old 3-step wizard).
+//   TOP: a compact at-a-glance overview of all four tiers + the "Two Reasons to Go Premium" banner
+//        (TierComparison), then the full FCS Comeback Program explainer (ComebackExplainer).
+//   BELOW: the one-at-a-time plan chooser (TierCarousel) — $47, $97, $297, $497 — each tier's CTA routes
+//          straight to its Whop plan via goToWhop.
+// Plans: $47/mo + $297 lifetime = NO doctor messaging; $97/mo + $497 lifetime = messaging + Comeback.
 
 const WORKER_URL = "https://fcs-archetype-worker.charles-heflin.workers.dev";
 
@@ -108,6 +110,7 @@ export default function Checkout() {
         )}
 
         <TierComparison />
+        <ComebackExplainer />
         <h2 className="mt-8 mb-1 text-center text-slate-900 text-[22px] sm:text-[26px] font-extrabold leading-tight tracking-tight">
           Choose Your Recovery Plan
         </h2>
